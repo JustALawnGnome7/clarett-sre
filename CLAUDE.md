@@ -540,7 +540,7 @@ models.** The 8PreX's own numbers come from `vendor-reference/Devices/Clarett 8P
   untried. STREAM_INFO takes exactly 1 byte and returns 24 bytes `{u16 play, u16 cap, u32 a, u32 b, u32 0 x3}`:
   **a + b = the analogue round-trip converter latency in frames per band** (8Pre 28/24/23 = its Oct 16 measured
   28/24/23; 8PreX measured the same day at exactly 28/24/23, the 8Pre again; 2Pre and 4Pre, 25/25/23, at 25 / 26 / 23-24: exact
-  at 48 kHz, up to a frame more above, likely a few us of analogue-circuit delay; Red 23/23/21 against measured 23/21/22 on both its monitor and line outputs, Nov 25 2026). **`a` is taken as playback and `b` as record** from the field order (operator's assumption, Nov 25 2026, unmeasured: the vendor's Windows driver reports the same figure both ways, `a + b` split evenly; §16). The channel lists take exactly 6 bytes
+  at 48 kHz, up to a frame more above, likely a few us of analogue-circuit delay; Red 23/23/21 against measured 23/21/22 on both its monitor and line outputs, Nov 25 2026). **`a` is taken as playback and `b` as record** from the field order (operator's assumption, Nov 25 2026, unmeasured: the vendor's Windows driver reports the same figure both ways, `a + b` split evenly; §16). **The driver reports them (Dec 1 2026, snd-clarett `c401995`):** STREAM_INFO is read at 12 bytes for every band, `a`/`b` stored per band (`c->lat_play[]`/`lat_cap[]`, 0 if the reply is short or a figure exceeds 256 frames) and set as `runtime->delay` in `.pointer`, so `snd_pcm_delay()` and `/proc` status include them. `tools/bench/conv_delay.sh` (ALSA delay minus frames in flight) gave exactly the device's figures on all five models at 48/96/192 kHz (playback/capture: 2Pre and 4Pre 11/14, 9/16, 9/14; 8Pre and 8PreX 13/15, 9/15, 9/14; Red 9/14, 9/14, 9/12); PipeWire took the Red with it, no errors. **Side finding the same run, see the engine-wedge entry:** the 4Pre wedged at hot-plug after an IOMMU read fault at address 0, and a bus reset + rebind recovered it. The channel lists take exactly 6 bytes
   `{u16 band, u16 first, u16 count}` (the reply runs from record `first` to the end; count ignored), are fixed per band, and **on the Red their classes do not describe the channels** (all capture
   "Analog"; corrects §14). `0x007000` = 40 zero bytes everywhere. The vendor reads STREAM_INFO once at attach
   and re-reads both lists after every SET_CLOCK. **`0x008001`/`0x008002` (never sent by anyone before) are the
@@ -1169,6 +1169,17 @@ sudo make -C snd-clarett wireplumber-install   # per-model names in PipeWire/GNO
     the wedge** — a PCM opened and closed without ever being triggered logs exactly that line (four
     appeared in one bench run, from `--dump-hw-params` probes, with a perfect stream right after).
     The zero-period WARNING is the signature, since it requires 100 ms of a stream actually running.
+    **★ Dec 1 2026 — THE 4PRE WEDGED (laptop), AND A BUS RESET RECOVERED IT.** Hot-plugged on the
+    latency build, it wedged from attach: during WirePlumber's open/prepare/close probes (engine armed and
+    stopped, never triggered) the IOMMU logged `DMAR: [DMA Read] ... fault addr 0x0 ... PTE Read access is
+    not set` for the unit, and every stream after raised zero periods. The Red 8Line took the SAME address-0
+    fault in its own attach probes and streamed fine, so the fault is not sufficient by itself. The wedged
+    arm read back correct bases, counts and sizes (a pointer of 0 right after arm is normal; healthy arms
+    read 0 too). After unbind (resource0 cannot be mapped while bound) the registers still held the
+    driver's values, `0x110` = 1, `0x21c`/`0x31c` = 7/3; after `echo 1 > .../reset` all read 0 except
+    `0x21c`/`0x31c` = `0x1ff`. **Rebind + capture then streamed** (95 periods in 2 s, no fault). One trial;
+    the earlier "reset inconclusive" was a reset with the driver still bound. Suspect, unproven:
+    `clarett_engine_program()` sets the global enable `0x20c` BEFORE the ring bases.
     **Next, not done:** (1) ~~driver: warn when a stream ends with zero periods~~ DONE (0.4.0); (2) on the ASRock, churn
     with only `engine armed`/`stream-svc` debug on and STOP AT THE FIRST FAILED STREAM, to get the last
     good and first bad arm side by side with any stall between; (3) next time it is wedged, try
