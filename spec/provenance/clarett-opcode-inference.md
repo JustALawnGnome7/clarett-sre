@@ -834,6 +834,25 @@ loopback, which read 32 on every leg:
   came in under. Open: the click is located by its largest sample, so a filter that is not
   linear-phase moves the peak off its nominal delay (cross-correlation would test it), or the Red's
   figures are approximate (its `a`, `b` are 9, 14 at both 48 and 96 kHz).
+- **Repeated Dec 1 2026 on snd-clarett 0.5.4** (srcversion `94217E94EB4774292DF31F9`, which puts `a`/`b`
+  in the ALSA delay; rtlat locates clicks by frame position, so the delay does not enter it): Line Output
+  1 -> Line In 1 in Line mode, three legs per rate after a throwaway leg, 8/8 clicks on each. **96 kHz
+  53 - 32 = 21 frames at periods 128 and 512; 192 kHz 54 - 32 = 22 at 256 and 512**, peaks -15.5 /
+  -15.2 dBFS, the digital loopback 32 on every leg. The same to the frame as Nov 25, so the offsets are
+  stable (one unit, two days, two output paths). Left as is (operator's call): the driver reports the
+  device's figures, 2 frames high at 96 kHz (21 us) and 1 low at 192 (5 us), and no per-model correction
+  is applied.
+- **The peak-location question is answered, the same day: the device's figures are what is off.**
+  `tools/bench/xcorr_latency.py` (white noise on the line output and on the digital reference, the
+  analogue path against the reference; checked first on synthetic integer, fractional, linear- and
+  minimum-phase delays) gives a group delay of `ANA/REF` that is nearly flat over 100 Hz-10 kHz:
+  **48 kHz 22.2-22.9, 96 kHz 20.8-21.1, 192 kHz 21.8-22.1 frames**, rising only in each rate's top band
+  (the filter's transition band near Nyquist; 24.3 at 10-20 kHz at 48 kHz). Impulse peak 23 / 21 / 22,
+  coherence 1.000, peaks ~-8 dBFS. So the converter filters behave linear-phase in the audio band, the
+  click was not pulled early, and the Red 8Line's STREAM_INFO `a + b` is 2 frames high at 96 kHz and 1 low
+  at 192. One unit: whether it is the model's table or this unit is open.
+  A first attempt read only noise (peaks ~-96 dBFS, offsets random) because Line In 1 was in Mic mode,
+  which takes a different connector; `rt_latency.sh` leaves the input mode as set.
 
 ### The Windows driver gives neither word a direction
 
