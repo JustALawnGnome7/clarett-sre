@@ -1197,7 +1197,10 @@ sudo make -C snd-clarett wireplumber-install   # per-model names in PipeWire/GNO
     duplex_stress.sh` 0 failing on both, s2idle and S3 with the 4Pre directly on the dock. Not yet seen
     recovering a real wedge. **Our stop is not the vendor's:** it writes `0x20c = 0`, `0x30c = 0`,
     `0x110 = 0`, `0x108 = 0`, the vendor only `0x110 = 0` (23 of 23 stops in the 4Pre and Red captures);
-    the spec said otherwise and is corrected. Matching it is the next change, on its own.
+    the spec said otherwise and is corrected. **Matched the same day (snd-clarett `6946fcc`):** the
+    stop now writes `0x110 = 0` alone. Tested on the 4Pre and Red 8Line: ramps 9/9 and 8/8, `SHORT=1
+    duplex_stress.sh` 0 failing on both, `armstop` x1000 (4Pre its usual 3 address-0 faults, Red 0), s2idle on
+    the Red; no zero-period warnings or resets.
     **Next, not done:** (1) ~~driver: warn when a stream ends with zero periods~~ DONE (0.4.0); (2) on the ASRock, churn
     with only `engine armed`/`stream-svc` debug on and STOP AT THE FIRST FAILED STREAM, to get the last
     good and first bad arm side by side with any stall between; (3) next time it is wedged, try
