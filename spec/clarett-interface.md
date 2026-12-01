@@ -529,8 +529,9 @@ source.
 Programming order, as the vendor driver does it: clear the stop class (`0x100 = 0xf`),
 `0x108 = 0x10`, the global enable `0x20c = 1`, then per ring channels → size → base (high
 then low), then `0x10c`, and `0x110 = 7` last. DMA starts only on that final write, so no
-ring is fetched before its base is programmed. Stopping writes `0x20c = 0`, `0x30c = 0`,
-`0x110 = 0` and `0x108 = 0`.
+ring is fetched before its base is programmed. The vendor driver stops the engine with
+`0x110 = 0` alone (every stop in the captures); the arm writes `0x20c` and `0x108` again.
+`0x30c` is never written.
 
 ### 4.2 Descriptor table
 

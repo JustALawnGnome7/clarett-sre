@@ -1180,6 +1180,24 @@ sudo make -C snd-clarett wireplumber-install   # per-model names in PipeWire/GNO
     `0x21c`/`0x31c` = `0x1ff`. **Rebind + capture then streamed** (95 periods in 2 s, no fault). One trial;
     the earlier "reset inconclusive" was a reset with the driver still bound. Suspect, unproven:
     `clarett_engine_program()` sets the global enable `0x20c` BEFORE the ring bases.
+    **★★ SAME DAY: THE ADDRESS-0 READ IS A 4PRE PROPERTY, NOT THE WEDGE, AND THE DRIVER NOW RECOVERS BY
+    RESETTING (snd-clarett `7463161`).** `tools/bench/armstop.c` (open + hw_params + close both directions,
+    never triggered) gives the 4Pre 2-3 address-0 read faults per 1000 cycles on EVERY build tried: committed
+    `c401995`, the vendor-style stop (`0x110 = 0` only), the global enable moved after the bases, and both;
+    the 2Pre 0 in 680 cycles and 20 reset attaches (`tools/bench/reset_attach.sh`), the Red 0 in 20 reset
+    attaches. None of ~13 faults that day wedged an engine, so the fault is neither necessary nor sufficient
+    and both register changes were dropped. (A first reading that the vendor-style stop CAUSED faults came
+    from comparing a 2Pre baseline with a 4Pre run: A/B on one unit.) **The recovery:** the PCI core's
+    `reset_prepare`/`reset_done` hooks reuse suspend's quiesce and resume's re-attach (`clarett_quiesce()`,
+    `clarett_reattach()`), so a sysfs reset with the driver bound now works; a stream that ran 100 ms with no
+    period makes `clarett_engine_stop()` schedule `pci_try_reset_function()` once both directions close, at
+    most once per 30 s, never from suspend/remove/shutdown. Tested on the 4Pre and Red 8Line (laptop): sysfs
+    reset with fcp-server running (Sync Locked, capture rc=0), a forced recovery (a scratch build treating
+    every stream as silent; never committed) and its 30 s limit, loopback ramps 9/9 and 8/8, `SHORT=1
+    duplex_stress.sh` 0 failing on both, s2idle and S3 with the 4Pre directly on the dock. Not yet seen
+    recovering a real wedge. **Our stop is not the vendor's:** it writes `0x20c = 0`, `0x30c = 0`,
+    `0x110 = 0`, `0x108 = 0`, the vendor only `0x110 = 0` (23 of 23 stops in the 4Pre and Red captures);
+    the spec said otherwise and is corrected. Matching it is the next change, on its own.
     **Next, not done:** (1) ~~driver: warn when a stream ends with zero periods~~ DONE (0.4.0); (2) on the ASRock, churn
     with only `engine armed`/`stream-svc` debug on and STOP AT THE FIRST FAILED STREAM, to get the last
     good and first bad arm side by side with any stall between; (3) next time it is wedged, try
