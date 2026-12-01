@@ -1180,8 +1180,8 @@ sudo make -C snd-clarett wireplumber-install   # per-model names in PipeWire/GNO
     `0x21c`/`0x31c` = `0x1ff`. **Rebind + capture then streamed** (95 periods in 2 s, no fault). One trial;
     the earlier "reset inconclusive" was a reset with the driver still bound. Suspect, unproven:
     `clarett_engine_program()` sets the global enable `0x20c` BEFORE the ring bases.
-    **★★ SAME DAY: THE ADDRESS-0 READ IS A 4PRE PROPERTY, NOT THE WEDGE, AND THE DRIVER NOW RECOVERS BY
-    RESETTING (snd-clarett `7463161`).** `tools/bench/armstop.c` (open + hw_params + close both directions,
+    **★★ SAME DAY: THE ADDRESS-0 READ IS NOT THE WEDGE, AND THE DRIVER NOW RECOVERS BY RESETTING
+    (snd-clarett `7463161`).** (First recorded as a 4Pre property; the 2Pre does it too, see the A/B below.) `tools/bench/armstop.c` (open + hw_params + close both directions,
     never triggered) gives the 4Pre 2-3 address-0 read faults per 1000 cycles on EVERY build tried: committed
     `c401995`, the vendor-style stop (`0x110 = 0` only), the global enable moved after the bases, and both;
     the 2Pre 0 in 680 cycles and 20 reset attaches (`tools/bench/reset_attach.sh`), the Red 0 in 20 reset
@@ -1200,7 +1200,13 @@ sudo make -C snd-clarett wireplumber-install   # per-model names in PipeWire/GNO
     the spec said otherwise and is corrected. **Matched the same day (snd-clarett `6946fcc`):** the
     stop now writes `0x110 = 0` alone. Tested on the 4Pre and Red 8Line: ramps 9/9 and 8/8, `SHORT=1
     duplex_stress.sh` 0 failing on both, `armstop` x1000 (4Pre its usual 3 address-0 faults, Red 0), s2idle on
-    the Red; no zero-period warnings or resets.
+    the Red; no zero-period warnings or resets. **Then the rest of the line on `6946fcc` (2Pre, 8Pre, 8PreX, one
+    at a time on the dock): ramps 9/9 each, `SHORT=1 duplex_stress.sh` 0 failing each, `armstop` x1000 (2Pre 3
+    faults in one 36 ms burst, 8Pre 0, 8PreX 0), s2idle resumed in place each; all five models pass.** **2Pre
+    stop A/B, 1000 cycles per leg, alternated old/new/old/new:** old stop (`E82605D`) 2 + 0, vendor stop
+    (`94217E9`) 1 + 3 address-0 faults: the same rate within noise, and the 2Pre faults on the old stop too
+    (the morning's 0 in 680 was luck). So 2Pre and 4Pre both read address 0 a few times per 1000 arm/stops,
+    in bursts, whichever stop; the Red, 8Pre and 8PreX showed none in 1000 each. No wedge followed any.
     **Next, not done:** (1) ~~driver: warn when a stream ends with zero periods~~ DONE (0.4.0); (2) on the ASRock, churn
     with only `engine armed`/`stream-svc` debug on and STOP AT THE FIRST FAILED STREAM, to get the last
     good and first bad arm side by side with any stall between; (3) next time it is wedged, try
