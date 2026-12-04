@@ -1218,6 +1218,14 @@ sudo make -C snd-clarett wireplumber-install   # per-model names in PipeWire/GNO
     good and first bad arm side by side with any stall between; (3) next time it is wedged, try
     `echo 1 > /sys/bus/pci/devices/<bdf>/reset` and dump the stream registers before power-cycling — a
     working reset would let the driver recover by itself.
+    **Dec 3 2026: NOT REPRODUCED IN 8091 ARM/STOP CYCLES** (ASRock, 8PreX, 0.5.4 with the vendor-style stop
+    and the reset recovery; the 9 h `churn_overnight.sh` run in the session-collapse entry): 0 zero-period
+    streams, 0 resets, so the recovery has still not met a real wedge. Oct 16 wedged the same unit on the
+    same host after ~220 cycles, on the polling driver. **Two changes since, not separated:** the stop
+    now matches the vendor's, and the stalls (a stall in an arm or teardown is the lead suspect) were rare
+    (7 blackouts, 17 of 8091 windows >= 40 ms; the unit power-cycled straight into 0.5.4), plausibly
+    because the polling that induced them is gone (see the confounded Nov 14 retraction). Either may be
+    what removed the wedge.
 - **★★ THE "EXCESSIVE POLLING CAUSED THE SKIPS" CONCLUSION DOES NOT REPRODUCE ON A FREEZE-FREE HOST
   (Sep 17 2026, 2Pre, ASUS ROG Zephyrus laptop / Intel, behind the HP TB3 dock).** The July 23 2026
   cluster that blamed control traffic for playback skips — `70afc2c` "rate-limit meter polling — the
@@ -1337,6 +1345,19 @@ sudo make -C snd-clarett wireplumber-install   # per-model names in PipeWire/GNO
     standing: osnoise says MMIO-path block, not SMM; no driver lever is known. After a later power-on
     straight into 0.4.0 (an earlier one had first bound a stale 0.1.1 DKMS module) five 300 s legs read
     0/149, unexplained and not pursued (operator's call). Detail: [[clarett-playback-skipping]].
+    **★★ THE RETRACTION IS ITSELF CONFOUNDED (re-read Dec 3 2026): every stall-heavy leg behind it ran in a
+    session where the stale 0.1.1 POLLING module had bound the unit first (63 s) after power-on.** With
+    the unit powered straight into an interrupt-driven driver, the record reads: 0.4.0 five 300 s legs
+    0/149, the boot after 0.1.1's removal 0 stall windows, and **0.5.4 on Dec 3 (8PreX, power-cycled
+    straight into it) 7 blackouts and 17 of 8091 windows >= 40 ms in a 9 h churn** — against Oct 16 on
+    the polling driver (same unit, host and recipe): a 42 ms read in nearly every stream, a blackout every
+    4-15 s. **Working hypothesis (operator's): heavy MMIO polling puts the read path into a stall-prone
+    state that persists until a power cycle, i.e. the stall was largely driver-induced.** Not yet
+    explained by it: the Nov 19 stream-start stalls under two interrupt-driven builds (what had touched
+    that unit since power-on is not recorded), and the Dec 3 residue (fewer, not zero). **The test must be
+    power-on separated, not interleaved:** power-cycle, 0.5.4 only (300 s legs); then the polling build
+    for a while; then 0.5.4 again without a power cycle. Stalls appearing only after the polling build,
+    and persisting, prove it.
     **Two results from that run that are NOT news:** the 192 kHz duplex leg and 3 of 10 churn cycles
     failed, with ramp breaks of exactly `0x80100` = 2048 frames = ONE TX ring lap. The Red's playback
     ring is 2048 frames, which at 192 kHz is 10.7 ms against a 42 ms stall, so the engine laps it
@@ -2496,6 +2517,24 @@ sudo make -C snd-clarett wireplumber-install   # per-model names in PipeWire/GNO
     healthy for the whole 2 h 38 min (meter reads never failed, seq unbroken), so still no collapse, but
     the bug cannot be closed on this run: only ~15 min of real churn. The late-response count over the
     window was not taken. Rerun after the wedge is understood.
+  - **Dec 3 2026, ASRock, 8PreX, 0.5.4 (srcversion `94217E94EB4774292DF31F9`): A CLEAN 9 h RUN, NOT
+    REPRODUCED.** The unit was power-cycled straight into 0.5.4 before it. `tools/bench/churn_overnight.sh`
+    (the Oct 16 recipe as a script: 3 s 28ch capture + playback together every 4 s at 48 kHz, a 20 Hz Level
+    Meter reader, fcp-server running, headless, sleep targets masked): **8091 cycles, 0 failed; 0 late or
+    lost mailbox responses; 55 poison checks, 0 poisoned controls; fcp-server active throughout; ~650k meter
+    reads, 0 failed;** no IOMMU faults, no WARN. **Same workload as Oct 16, far fewer fault events:** 7
+    all-ones blackouts and 17 of 8091 windows with a gap >= 40 ms (8 with badreads), against a blackout
+    every 4-15 s and a 42 ms read in nearly every stream on Oct 16, when the polling driver was running.
+    The working hypothesis is that the stalls were largely induced by that driver's polling (see the
+    confounded Nov 14 retraction under the polling-skips entry), in which case this is the bug's normal
+    condition on a current driver, not a lucky night. Not closed until that is shown. Also worth a run:
+    `RATES="48000 96000 192000"`, since the stalls that remain cluster ~150-200 ms into a stream after a
+    change to a faster rate (see the LIVE ALSA POSITION entry). **Script trap fixed
+    on the way:** its first version captured the kernel log with `dmesg --follow-new` into a file, which
+    stayed EMPTY all night (the driver was logging: journal and `dmesg` both counted 212 `stream-svc`
+    lines at the same moment); the kernel-side counts above come from `journalctl -k` afterwards, and the
+    committed script now copies the kernel log from the journal at the end (the ring buffer would wrap over
+    a night anyway).
 - **Control plane WORKS (July 16 2026 — wall crossed, `spec/provenance/clarett-manifestation-wall.md` §8).**
   The response-landed-gated trailing ack + pre-submit header zero are the **unconditional default
   mailbox cycle** (attribution matrix closed 3/3: gated arms, ungated walls; `gated_ack` lever
