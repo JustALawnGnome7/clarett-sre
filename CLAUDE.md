@@ -1225,7 +1225,28 @@ sudo make -C snd-clarett wireplumber-install   # per-model names in PipeWire/GNO
     now matches the vendor's, and the stalls (a stall in an arm or teardown is the lead suspect) were rare
     (7 blackouts, 17 of 8091 windows >= 40 ms; the unit power-cycled straight into 0.5.4), plausibly
     because the polling that induced them is gone (see the confounded Nov 14 retraction). Either may be
-    what removed the wedge.
+    what removed the wedge. **SUPERSEDED THE NEXT NIGHT — see below: the wedge is still there; a rate
+    change brings it out.**
+    **★★ Dec 4 2026: REPRODUCED BY RATE CHANGES, 5 TIMES IN 9 h, AND THE RESET RECOVERED EVERY ONE — the
+    first real wedges the 0.5.4 recovery has met.** Same unit, host, driver and power-on as the Dec 3 run
+    (only 0.5.4 since power-on), `RATES="48000 96000 192000" churn_overnight.sh`, so every stream follows
+    a rate change: 8091 cycles, **5 failed, each a single cycle**; each logged `stream engine raised no
+    period in 101-108 ms; the device will be reset`, then `device reset` ~110 ms later (a secondary bus
+    reset of the unit's bridge), and the NEXT cycle streamed (3-4 s later). Oct 16's wedge, without the
+    recovery, killed every stream for the rest of the run and persisted two days. 0 failed resets, 0
+    late responses, 0 poisoned controls, 3 blackouts and 23 of 8086 windows >= 40 ms all night.
+    **NOT A STALL:** the wedged streams and the three before each read `readmax` 14-20 us, `badreads=0`,
+    `overrun=0`; the only long gaps are the known old-rate tail (21 ms at "96k", 10.7 at "192k", healthy
+    streams too). The wedged stream itself: armed, `periods=0 ptr0=0x0 ptr1=0x0`, nothing else. **THE
+    PATTERN:** 3 wedges at 192 kHz right after a 96 kHz stream, 2 at 48 kHz right after a 192 kHz stream,
+    none at 96 kHz (48 -> 96) — small numbers. Against Dec 3 (no rate change, 0 in 8091), **a rate
+    change is the lead trigger**, about 1 in 1600 such streams. Working hypothesis: the driver arms ~2 ms
+    after SET_CLOCK while the device is still re-clocking (the old-rate tail shows it is not done 20-30 ms
+    later). Oct 16's wedge came at a steady 48 kHz, but under the polling driver's stall storm, so it may
+    be a second trigger. **Next:** (1) the same churn on the Red 8Line on the laptop (device vs host);
+    (2) the ASRock run again with the rate-change handshake replies, Sync Status and arm registers logged,
+    to compare a wedged arm with a good one; (3) a test build that waits for clock lock after a rate change
+    before arming — a clean night on it would make that the fix. Until then the reset costs one stream.
 - **★★ THE "EXCESSIVE POLLING CAUSED THE SKIPS" CONCLUSION DOES NOT REPRODUCE ON A FREEZE-FREE HOST
   (Sep 17 2026, 2Pre, ASUS ROG Zephyrus laptop / Intel, behind the HP TB3 dock).** The July 23 2026
   cluster that blamed control traffic for playback skips — `70afc2c` "rate-limit meter polling — the
@@ -2535,6 +2556,11 @@ sudo make -C snd-clarett wireplumber-install   # per-model names in PipeWire/GNO
     lines at the same moment); the kernel-side counts above come from `journalctl -k` afterwards, and the
     committed script now copies the kernel log from the journal at the end (the ring buffer would wrap over
     a night anyway).
+  - **Dec 4 2026, the same with `RATES="48000 96000 192000"` (every stream after a rate change): NOT
+    REPRODUCED in another 8091 cycles** — 0 late or lost responses, 55 poison checks all 0, fcp-server up,
+    0 failed meter reads; 3 blackouts, 23 of 8086 windows >= 40 ms. The run did bring out 5 ENGINE WEDGES,
+    each recovered by the driver's reset in one cycle (see the engine-wedge entry): the control plane came
+    through 5 bus resets mid-churn without a collapse.
 - **Control plane WORKS (July 16 2026 — wall crossed, `spec/provenance/clarett-manifestation-wall.md` §8).**
   The response-landed-gated trailing ack + pre-submit header zero are the **unconditional default
   mailbox cycle** (attribution matrix closed 3/3: gated arms, ungated walls; `gated_ack` lever
