@@ -1050,7 +1050,9 @@ sudo make -C snd-clarett wireplumber-install   # per-model names in PipeWire/GNO
   the servicer lost 42 ms inside a `readl`, so it is an MMIO-path block, not SMM. What stands here is
   the platform-specificity (the EliteBook shows nothing) — see the A/B entry under Driver limitations
   for the measurement. The read-rate lever recorded there was RETRACTED Nov 14 2026 (300 s legs: the
-  interrupt-driven build stalls as often as the poll loop).**
+  interrupt-driven build stalls as often as the poll loop).** **That retraction is itself overturned
+  (Dec 4 2026, power-on-separated A/B on the 8PreX and Red 8Line): only the ~20k reads/s poll loop
+  stalls; every interrupt-driven build reads 0 stall windows. See the A/B entry.**
 - **★ LOG POLICY — the default load is ONE `dev_info` line (Aug 20 2026).** The RE instrumentation that
   used to print unconditionally is now `dev_dbg`, so a healthy driver prints:
   ```
@@ -1378,7 +1380,37 @@ sudo make -C snd-clarett wireplumber-install   # per-model names in PipeWire/GNO
     that unit since power-on is not recorded), and the Dec 3 residue (fewer, not zero). **The test must be
     power-on separated, not interleaved:** power-cycle, 0.5.4 only (300 s legs); then the polling build
     for a while; then 0.5.4 again without a power cycle. Stalls appearing only after the polling build,
-    and persisting, prove it.
+    and persisting, prove it. **(Run Dec 4 2026: the polling half holds, the persistence half does not;
+    see below.)**
+    **★★★ Dec 4 2026 — THE POWER-ON-SEPARATED TEST: THE POLL LOOP CAUSES THE STALL, AND NOTHING PERSISTS;
+    BOTH INTERRUPT-DRIVEN DESIGNS ARE STALL-FREE ON BOTH UNITS.** ASRock, headless over SSH, fcp-server
+    stopped, 300 s 48 kHz capture legs at 512/2048, `format "stream-svc:" +p`, builds swapped with
+    `load_build.sh` and NO power cycle between phases. Counted: 2 s windows with `gapmax` >= 40 ms, and
+    all-ones reads (`read returned`/`stream-badread`).
+    | unit (width) | phase, build | windows >= 40 ms | blackouts |
+    |---|---|---|---|
+    | 8PreX (28ch) | A: fresh power-on, 0.5.4 (`94217E9`) | 0 / 447 | 0 |
+    | | B: poll loop `ed431d4` (`3767D0A`, ~20k reads/s) | **56 / 450** (17, 21, 18) | 3 |
+    | | C: 0.5.4 again, straight after B | 0 / 447 | 0 |
+    | | D: `6E78318` (`93f8331`, 0.4.0-era kthread, `0x300` per IRQ + 1 ms fallback, ~1000 reads/s), after a power cycle | 0 / 447 | 0 |
+    | Red 8Line (60ch), first time on the bus that day | A: fresh power-on, 0.5.4 | 0 / 447 | 0 |
+    | | D: `6E78318` | 0 / 447 | 0 |
+    **So:** (1) the stall follows the LOADED build, starting and stopping at the swap; (2) ~1000 reads/s
+    does not provoke it and ~20k/s does; (3) nothing carries over after 15 min of poll-loop streaming,
+    so "persists until a power cycle" is not supported; (4) the unit is not the variable. **The Nov 14
+    retraction's "no driver lever" is wrong: leaving the poll loop was the lever**, and the read-rate
+    reading of Nov 13 was right in direction. **Still unexplained:** Nov 14's 18/149 and 8/149 on
+    `6E78318`, the same build that reads 0/447 here on the same Red. That hour is the only one in which
+    the stale 0.1.1 module (which also polled the mailbox and ran the meter/monitor workers) had the
+    unit, for 63 s with fcp-server and PipeWire adopting it; a 5 s 0.1.1 handover the same night did not
+    reproduce it, and the operator declined to pursue it. Host changes since (kernel, firmware) are not
+    excluded. Not needed by the driver either way. **Headless vs desktop is not the variable as far as
+    the record goes:** Oct 16 was headless and stalled constantly on the polling driver, and Nov 14's
+    clean legs on interrupt-driven builds ran with a desktop session up (TONE3000 running at ~58 % of a
+    core in one of them); today's poll-loop rate (12 %) is a headless figure only. **Method trap from the
+    Red legs:** `sudo arecord ... /dev/null` in WAV format at 60ch for 300 s passes the 2 GB WAV limit,
+    and arecord, splitting the file, RENAMED `/dev/null` to `/dev/null-01` and filled devtmpfs with
+    regular files (repaired by moving the char device back + `restorecon`). Use `-t raw` to stdout.
     **Two results from that run that are NOT news:** the 192 kHz duplex leg and 3 of 10 churn cycles
     failed, with ramp breaks of exactly `0x80100` = 2048 frames = ONE TX ring lap. The Red's playback
     ring is 2048 frames, which at 192 kHz is 10.7 ms against a 42 ms stall, so the engine laps it
