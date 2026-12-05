@@ -1249,6 +1249,32 @@ sudo make -C snd-clarett wireplumber-install   # per-model names in PipeWire/GNO
     (2) the ASRock run again with the rate-change handshake replies, Sync Status and arm registers logged,
     to compare a wedged arm with a good one; (3) a test build that waits for clock lock after a rate change
     before arming — a clean night on it would make that the fix. Until then the reset costs one stream.
+    **★★ Dec 4-5 2026: THE RERUN WITH THE HANDSHAKE LOGGED — EVERY ARM PRECEDES THE RE-CLOCK, AND THE WEDGES
+    FOLLOW TWO OF THE THREE RATE CHANGES.** Same unit, host and 0.5.4 (`94217E9`), after a power cycle,
+    `RATES="48000 96000 192000"`, 9 h, with `engine armed`, `stream-ev` and `FCP` (incl. `FCPr` payloads)
+    debug on: **8091 cycles, 11 wedged, each a single cycle, each reset, the next cycle good**; 0 late
+    responses, 0 poisoned controls, 1 blackout, 17 of 8080 windows >= 40 ms. (11 against the previous
+    night's 5 is within chance; the debug logging also shifts the timing slightly.)
+    | previous -> new rate | arms | wedged |
+    |---|---|---|
+    | 48k -> 96k | 2697 | 0 |
+    | 96k -> 192k | 2697 | 7 |
+    | 192k -> 48k | 2696 | 4 |
+    Over both nights, **16 of 16 wedges on 96->192 or 192->48, none on 48->96** (about 0.2 % by chance).
+    - **A wedged arm is indistinguishable from a good one up to the arm:** SET_CLOCK and the three sync
+      replies byte-identical, SET_CLOCK -> arm 3.07-3.36 ms (good arms median 3.19 ms), arm registers
+      identical, `readmax` <= 22 us (no stall). It then raises no `stream-ev` at all.
+    - **`0x6005` (the rate the clock RUNS at) reports the OLD rate at the arm in all 8091 arms** (`0x6002`, the
+      configured rate, already the new one), and `0x6004` reads `01`. In good streams the first events come at
+      the old rate's period and the switch shows ~20-30 ms after the arm; fcp-server's own `0x6004` read ~60 ms
+      after SET_CLOCK finds `02` (the lock-lost latch) in every cycle, and `01` again ~160 ms after. **So the
+      device re-clocks under every newly armed engine, and about 1 in 600 such arms (on the two affected
+      changes) does not survive it.** The first event after the arm comes ~18 ms in after 48->96k and 2-7 ms in
+      after the other two: the engine may already be fetching when the switch lands there (a reading, unproven).
+    - **The test build (next):** after a SET_CLOCK that changes the rate, poll `0x6005` until it reports the
+      new rate (and `0x6004` bit 0 is set) before arming, and log how long it took; same-rate arms skip the
+      wait. A clean night of the same churn on it (against 5 and 11) would make it the fix, and the logged
+      re-clock times set its timeout. Analysis script and logs kept off-repo.
 - **★★ THE "EXCESSIVE POLLING CAUSED THE SKIPS" CONCLUSION DOES NOT REPRODUCE ON A FREEZE-FREE HOST
   (Sep 17 2026, 2Pre, ASUS ROG Zephyrus laptop / Intel, behind the HP TB3 dock).** The July 23 2026
   cluster that blamed control traffic for playback skips — `70afc2c` "rate-limit meter polling — the
