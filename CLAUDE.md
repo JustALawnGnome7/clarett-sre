@@ -1275,6 +1275,53 @@ sudo make -C snd-clarett wireplumber-install   # per-model names in PipeWire/GNO
       new rate (and `0x6004` bit 0 is set) before arming, and log how long it took; same-rate arms skip the
       wait. A clean night of the same churn on it (against 5 and 11) would make it the fix, and the logged
       re-clock times set its timeout. Analysis script and logs kept off-repo.
+    **★ Dec 7 2026: THE CLOCK-WAIT TEST BUILD — THE DEVICE RE-CLOCKS ~100-120 ms AFTER SET_CLOCK ON EVERY
+    MODEL; IT DOES NOT PREVENT THE WEDGE (overnight, Dec 7-8, below).** Uncommitted, built on 0.5.4 (srcversion `DDBBFF4215DD50C0D658E2F`):
+    when `0x6005` at the arm differs from the requested rate (Internal clock only), the handshake polls
+    `0x6005` and `0x6004` about once a millisecond until the new rate shows with bit 0 set (1 s timeout,
+    then it arms anyway), logging the wait (`clock-wait:`). Same-rate arms do not wait.
+    - **The wait exposed a race, fixed in the same build.** The first cut failed playback with EIO on every
+      rate change: capture and playback prepare together, the one that loses the arm claim returned at
+      once, its client started against an engine not yet running, and ALSA's write timeout (100 ms minimum)
+      fired inside the ~110 ms wait. Before, that window was ~3 ms. Now the non-arming direction's prepare
+      waits until the engine runs (or stops), 1.5 s cap. A client that links both directions prepares
+      them in turn, so it never waits.
+    - **27-cycle `RATES="48000 96000 192000"` churn on every model, 0 failures, 0 timeouts, `late=0` in every
+      window:** 8PreX on the ASRock 101.7-121.2 ms from SET_CLOCK to the new rate; on the laptop 2Pre
+      102.3-120.3, 4Pre 102.4-120.7, 8Pre 101.0-120.5, 8PreX 101.6-120.1, Red 8Line 108.8-130.7. Lock came
+      in the same poll as the rate every time. Same on both hosts, so it is the device.
+    - **The old-rate tail is gone:** the first window after a change to a faster rate now reads nominal
+      `gapmax` (8PreX 11.1 ms at 96k, was ~21; 5.7 at 192k, was ~10.7), and the Red's first-window
+      `late=4-5` is 0. The engine now starts after the re-clock.
+    - On the 8PreX the wait formed a sawtooth: ~1.7 ms longer each 4 s cycle from ~102 to ~121 ms, back to
+      ~102 every ~48 s, as if the device applies the rate on a ~20 ms internal tick after ~100 ms of work
+      (a reading). The other Claretts show the same 20 ms spread.
+    - Cost: a stream that changes rate starts ~0.1 s later.
+    **★★ Dec 7-8 2026: THE OVERNIGHT RUN ON THE CLOCK-WAIT BUILD — 9 WEDGES, SO ARMING BEFORE THE RE-CLOCK IS
+    NOT THE CAUSE.** ASRock, 8PreX, the test build above, same recipe and debug as Dec 4 and 5 (`RATES="48000
+    96000 192000"`, 9 h): **8091 cycles, 9 wedged, each a single cycle, each reset, the next cycle good**; 0 late
+    or lost responses, 55 poison checks all 0, 0 failed meter reads, 0 IOMMU faults, 0 WARN, 20 of 7551 windows
+    >= 40 ms. 9 against 5 and 11 is the same rate.
+    | previous -> new rate | arms | re-clock (min / median / max ms) | wedged |
+    |---|---|---|---|
+    | 48k -> 96k | 2520 | 100.6 / 111.1 / 121.5 | 0 |
+    | 96k -> 192k | 2520 | 100.6 / 111.0 / 121.4 | 5 |
+    | 192k -> 48k | 2520 | 100.6 / 111.3 / 121.4 | 4 |
+    - **The wait worked every time:** 0 timeouts in 7560 rate changes, and every arm, the 9 wedged ones
+      included, came after `0x6005` showed the new rate with `0x6004` bit 0 set. Lock lagged the rate by a
+      poll or more in 256 of them (the short runs never showed that), and the lock-lost latch was absent in 66.
+    - **Over three nights, 25 of 25 wedges on 96->192 or 192->48, none on 48->96.** Both affected changes
+      enter or leave quad speed; the clean one does not touch it.
+    - **Nothing else separates a wedged arm from a good one:** its wait sits anywhere in the distribution
+      (19th-91st percentile), and its arm registers, ring pointers at the arm and the previous stream's stop
+      pointers match good arms'.
+    - The journal holds 7560 handshakes for 8091 cycles (the run's 917 MB kernel log; likely journald
+      rate-limiting); all 9 wedges were logged.
+    - **Next, proposed:** two ~4.5 h runs on the same build, `RATES="48000 192000"` (every change enters or
+      leaves quad speed: ~7 wedges expected) and `RATES="48000 96000"` (none does: 0 expected). If it splits
+      that way the trigger is the quad-speed change, and the place to look is what the device reconfigures
+      for it (S/MUX: ADAT down to 2 channels per port). The build stays uncommitted; it does not fix the
+      wedge, though it removes the old-rate tail.
 - **★★ THE "EXCESSIVE POLLING CAUSED THE SKIPS" CONCLUSION DOES NOT REPRODUCE ON A FREEZE-FREE HOST
   (Sep 17 2026, 2Pre, ASUS ROG Zephyrus laptop / Intel, behind the HP TB3 dock).** The July 23 2026
   cluster that blamed control traffic for playback skips — `70afc2c` "rate-limit meter polling — the
