@@ -20,7 +20,7 @@ to stream and to attach a unit nobody has seen; userspace decides what the unit 
 - **What the driver still uses its model entry for** (inventory, 0.5.4):
   | field | use | could userspace own it? |
   |---|---|---|
-  | `name` | card shortname/longname, PCM and MIDI names, `/proc/.../clarett`, the probe line; WirePlumber's naming rules match the shortname | yes: naming by family in the driver, per-model names from udev (see step 3) |
+  | `name` | card shortname/longname, PCM and MIDI names, `/proc/.../clarett`, the probe line; the GUI's fallback port-name match (the WirePlumber drop-in that matched it is removed) | yes: udev names the model for PipeWire (step 3) and the GUI keys on the model ID (step 2 follow-up), so the driver's per-model name is now needed only by ALSA's own tools and as the fallback for models whose ID is unread; a family-only card name waits on those IDs |
   | `slug` | the component only | yes: the goal |
   | `out_gains`, `meter_sources` | `hw_gain_follow` (knob mirrored into the SW gains) and the 8PreX's per-band Meter Source follow | yes, in principle: both are control-plane policy on config bytes fcp-server already owns through its maps; a real port, not a rename |
   | `notify_word`, `fw_front` | relay the event word vs the wildcard; print the Red's front-panel version | family-level: derive from `MODEL_ID` family or register `0x000`, no per-model entry |
@@ -55,6 +55,14 @@ to stream and to attach a unit nobody has seen; userspace decides what the unit 
    a model adopts them too. snd-clarett cards are recognised by driver name `Clarett`. Tested on
    the Red 8Line: state and init config adopted, title shows the serial, a second start adopts
    nothing and keeps changes.
+   **Port names by model ID too (Dec 11 2026, GUI fork `c9c2bc4`).** The GUI's per-model port and
+   stereo-pair tables (`device-port-names.c`) matched snd-clarett cards by ALSA card name (USB cards
+   by product id). Their entries now carry `FCP_ID(family, model)` for the five read models, and a
+   card with a model ID (`card->fcp_family`/`fcp_model`, from the `FCP` component) matches by it
+   alone; the card name remains the match for a card without one (simulated cards, older drivers)
+   and for entries without one (Red 4Pre/8Pre/16Line). The mixer view's Red checks ask the family
+   (`alsa_card_is_red()`), name as fallback. Tested on the Red 8Line (routing names, the Red output
+   grouping) and the simulated Red 8Pre (names by card name).
 3. **Naming in udev, keyed on the card's `fcp_family`/`fcp_model` files. DONE Dec 11 2026
    (snd-clarett `e2d90e3`).** Two attributes, not one `model_id` (operator's call: sysfs's one value
    per file, an `fcp_` prefix against collisions; decimal). `udev/79-clarett-naming.rules` (after
