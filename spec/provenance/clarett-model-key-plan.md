@@ -20,7 +20,7 @@ to stream and to attach a unit nobody has seen; userspace decides what the unit 
 - **What the driver still uses its model entry for** (inventory, 0.5.4):
   | field | use | could userspace own it? |
   |---|---|---|
-  | `name` | card shortname/longname, PCM and MIDI names, `/proc/.../clarett`, the probe line; WirePlumber's naming rules match the shortname | yes: naming by family in the driver, per-model names in WirePlumber keyed on `api.alsa.card.components` (exposed by libspa-alsa; a `~` match rule on `FCP0001:0002` is UNTESTED) |
+  | `name` | card shortname/longname, PCM and MIDI names, `/proc/.../clarett`, the probe line; WirePlumber's naming rules match the shortname | yes: naming by family in the driver, per-model names from udev (see step 3) |
   | `slug` | the component only | yes: the goal |
   | `out_gains`, `meter_sources` | `hw_gain_follow` (knob mirrored into the SW gains) and the 8PreX's per-band Meter Source follow | yes, in principle: both are control-plane policy on config bytes fcp-server already owns through its maps; a real port, not a rename |
   | `notify_word`, `fw_front` | relay the event word vs the wildcard; print the Red's front-panel version | family-level: derive from `MODEL_ID` family or register `0x000`, no per-model entry |
@@ -55,11 +55,29 @@ to stream and to attach a unit nobody has seen; userspace decides what the unit 
    a model adopts them too. snd-clarett cards are recognised by driver name `Clarett`. Tested on
    the Red 8Line: state and init config adopted, title shows the serial, a second start adopts
    nothing and keeps changes.
-3. **WirePlumber naming on the ID:** rules match `api.alsa.card.components` instead of
-   `api.alsa.card.name`; verify a `~` match works on the installed WirePlumber first. Then the
-   driver's card name can be the family ("Clarett", "Red") with the per-model name supplied by
-   WirePlumber; `/proc/asound/cards` and `aplay -l` would show the family name only (a visible
-   cost; decide then).
+3. **Naming in udev, keyed on the card's `fcp_family`/`fcp_model` files. DONE Dec 11 2026
+   (snd-clarett `e2d90e3`).** Two attributes, not one `model_id` (operator's call: sysfs's one value
+   per file, an `fcp_` prefix against collisions; decimal). `udev/79-clarett-naming.rules` (after
+   `78-sound-card.rules`, which sets the hwdb name) matches both per model; installed by
+   `make udev-install`, DKMS and both RPM specs (akmod build checked: the common package carries
+   it). Red 8Line on the laptop: `fcp_family` 2, `fcp_model` 6, udev `ID_MODEL_FROM_DATABASE=Red
+   8Line`, PipeWire `device.product.name = Red 8Line`. The WirePlumber drop-in is REMOVED in the same
+   commit (operator's call: not kept as a fallback), so a driver without the attributes, or a
+   model not in the rules (Red 4Pre/8Pre/16Line until read), shows as pci.ids' "Clarett". `gen_fcp_maps.py` fails if the rules
+   file and `fcp-models.json` list different IDs. Precedent: NVMe (`model`/`serial` from Identify on
+   the class device, matched by nvme-cli's `71-nvmf-*.rules`). Design notes from before:
+   MECHANISM VERIFIED Dec 11 2026 (Red 8Line, laptop): a udev rule setting `ENV{ID_MODEL_FROM_DATABASE}` on the sound card (test rule matching
+   `ATTRS{vendor}=="0x1cb5"`) reached PipeWire as `device.product.name`, and with the WirePlumber
+   naming drop-in shadowed, `device.description` followed it too. So one static udev rules file
+   can name every model for everything that reads udev, and the drop-in can go. udev can only
+   match sysfs or the uevent; the components string is in neither (PipeWire does expose it, as
+   `alsa.components`), and the unit `serial` is per unit. Hence: the driver adds
+   `/sys/class/sound/cardN/model_id` = `<family>:<model>` (as in the component, absent if the unit
+   did not answer), created with `snd_card_add_dev_attr()` so it exists before the card's "add"
+   uevent (a PCI `dev_groups` file appears only after probe returns: a race); a rules file with one
+   `ATTR{model_id}=="0002:0006", ENV{ID_MODEL_FROM_DATABASE}="Red 8Line"` line per model ships as
+   data. New kernel ABI: document it (`Documentation/ABI/` if upstreamed). Then the driver's card
+   name can be the family alone; `/proc/asound/cards` and `aplay -l` would show only that (decide).
 4. **Control-plane follow logic into fcp-server:** `hw_gain_follow` and the Meter Source follow,
    driven by map entries (which outputs have a HW-enable bit, the knob byte, the per-band meter
    tables). Biggest step; independent of the others; removes `out_gains`/`meter_sources`.
@@ -87,6 +105,4 @@ to stream and to attach a unit nobody has seen; userspace decides what the unit 
     Red Pre would get its Line twin's maps unless something else (the appspace type word, flash)
     tells them apart.
   Until then the predictions stay out of both tables.
-- Does WirePlumber's match syntax take a substring/regex on `api.alsa.card.components`
-  (step 3)?
 - Is a family-only card name acceptable in `aplay -l` and `/proc/asound/cards` (step 3)?

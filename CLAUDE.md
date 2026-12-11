@@ -622,15 +622,13 @@ snd-clarett/                          GIT SUBMODULE -> github.com/JustALawnGnome
   packaging/*.spec                    Fedora RPM: snd-clarett-kmod.spec (kmodtool -> akmod + per-kernel
                                       kmod) and snd-clarett-dkms.spec. Driven by `make rpm-akmod` /
                                       `make rpm-kmod`; the by-hand recipe is in each header.
-  wireplumber/51-clarett-naming.conf  HAND-MAINTAINED WirePlumber drop-in: one rule per model promoting
-                                      the driver's card name (api.alsa.card.name == clarett_model.name)
-                                      into device.description, so GNOME shows "Clarett 2Pre" not the
-                                      generic "Clarett Multichannel". Covers Clarett 2Pre/4Pre/8Pre/8PreX
-                                      and Red 4Pre/8Pre/8Line/16Line — the Reds other than the 8Line in
-                                      advance of their driver entries, so a new model's name MUST be
-                                      spelled as its rule has it. Shipped by both specs (kmod -common,
-                                      dkms) and `make dkms-install`; `make wireplumber-install` for the
-                                      insmod route (PREFIX default /usr/local).
+  udev/79-clarett-naming.rules        HAND-MAINTAINED udev rules (Dec 11 2026): name each model from the
+                                      card's fcp_family/fcp_model attributes (the unit's MODEL_ID) as
+                                      ID_MODEL_FROM_DATABASE, which PipeWire uses. Replaced the WirePlumber
+                                      drop-in wireplumber/51-clarett-naming.conf (REMOVED, operator's call).
+                                      Lists only IDs read from units, so a Red 4Pre/8Pre/16Line shows as
+                                      "Clarett" until its ID is read and added. gen_fcp_maps.py checks its
+                                      IDs against fcp-models.json. `make udev-install`, DKMS, both specs.
 fcp-server-data/*.json                Authored devmap + alsa-map pairs per model: the control set
                                       userspace (fcp-server) builds. See its README.
 fcp-server-data/sim/*.state           GENERATED alsa-scarlett-gui simulation previews of the Red models
@@ -850,7 +848,10 @@ sudo make -C snd-clarett wireplumber-install   # per-model names in PipeWire/GNO
   are a JUCE use-after-free — `ALSAThread::close()` waits 400 ms, then `snd_pcm_close()`s while the
   audio thread is still in I/O on the PipeWire ALSA plugin. Still present in upstream JUCE master.
   Read the coredump (`coredumpctl info`) before blaming the driver for an application crash.
-- **★ WHY THE WIREPLUMBER DROP-IN IS UNAVOIDABLE (Aug 20 2026) — and the old comment's reason was
+- **(HISTORY: the drop-in this entry defends was REMOVED Dec 11 2026, replaced by udev naming from the
+  card's fcp_family/fcp_model attributes, `snd-clarett/udev/79-clarett-naming.rules`. The analysis
+  below of WHY a name is needed still holds: it is why the udev rules set ID_MODEL_FROM_DATABASE.)**
+  **★ WHY THE WIREPLUMBER DROP-IN IS UNAVOIDABLE (Aug 20 2026) — and the old comment's reason was
   WRONG.** It claimed the Thunderbolt units "have no pci.ids entry, so WirePlumber falls back to the
   ALSA driver string". They do have one: `1cb5:0002` is listed as the whole-line name `Clarett`. The
   real chain is udev `ID_MODEL_FROM_DATABASE` → libspa-alsa `device.product.name` → WirePlumber's

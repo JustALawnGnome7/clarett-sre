@@ -1993,6 +1993,13 @@ with open(f"{OUTDIR}/fcp-models.json", "w") as f:
     ]), f, indent=2)
     f.write("\n")
 print(f"fcp-models.json: {len(FCP_MODEL_IDS)} model IDs")
+# The driver's udev naming rules (snd-clarett/udev/79-clarett-naming.rules) must list the same IDs.
+_rules = os.path.join(ROOT, "snd-clarett", "udev", "79-clarett-naming.rules")
+if os.path.exists(_rules):
+    _ids = {f"{int(fam):04x}:{int(mod):04x}" for fam, mod in re.findall(
+        r'ATTR\{fcp_family\}=="(\d+)", ATTR\{fcp_model\}=="(\d+)"', open(_rules).read())}
+    assert _ids == set(FCP_MODEL_IDS), \
+        f"79-clarett-naming.rules lists {sorted(_ids)}, FCP_MODEL_IDS {sorted(FCP_MODEL_IDS)}"
 
 # Interface-simulation previews of the models not yet run on hardware: alsa-scarlett-gui renders
 # one with no device attached (alsa-scarlett-gui "fcp-server-data/sim/Red 8Pre.state"). Written
