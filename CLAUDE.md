@@ -696,7 +696,7 @@ captures/*.log                        Trace captures (vfio_region_* logs, guest-
 make -C snd-clarett               # builds snd-clarett/snd-clarett.ko
 sudo insmod snd-clarett/snd-clarett.ko   # auto-binds 1cb5:0002
 sudo make -C ../fcp-support install      # our fork, snd_clarett branch: fcp-server + udev/systemd + maps
-sudo make -C snd-clarett wireplumber-install   # per-model names in PipeWire/GNOME
+sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWire and GNOME
 ```
 - **★ THE DRIVER IS A SUBMODULE (Sep 18 2026).** Clone with `--recurse-submodules` (or run
   `git submodule update --init` after a plain clone, then `git -C snd-clarett switch main`, since the
@@ -733,7 +733,23 @@ sudo make -C snd-clarett wireplumber-install   # per-model names in PipeWire/GNO
     RPM Fusion's build farm — pass `--define 'buildforkernels akmod'` or `--define "kernels $(uname -r)"`.
   - **License GPL-2.0-only** (`LICENSE` md5 `b234ee4d69f5fce4486a80fdaf4a4263`);
     `MODULE_LICENSE("GPL")` is correct alongside it — do not "fix" it.
-  - **Version 0.5.4 since Dec 1 2026** (snd-clarett `a7c2c6d`, tag `v0.5.4`; the changes are `c401995`, `7463161`,
+  - **Version 0.6.0 since Dec 11 2026** (snd-clarett `ed6edab`, tag `v0.6.0`; the changes are `5364ebc`, `e2d90e3`,
+    `89f7e94`): the unit's model ID published as the card component `FCP<family>:<model>` and the card attributes
+    `fcp_family`/`fcp_model`; `udev/79-clarett-naming.rules` names each model from them (udev, PipeWire, GNOME),
+    replacing the WirePlumber drop-in, which is removed; and a stop that leaves `0x110` bit 0 set (the engine
+    still busy, the stuck-stop wedge trigger) resets the unit at once, before the next stream. A minor bump: new
+    kernel ABI and a removed shipped file. **Tested on all five models** (laptop, one at a time on the dock):
+    attributes, component, udev name and GNOME "<model> Pro" correct on each (8Pre 1/1, 8PreX 1/2, 4Pre 1/3, 2Pre
+    1/4, Red 2/6) with no drop-in installed; `loopback_order.sh` sample-exact (8/8 Red, 9/9 each Clarett) and
+    `SHORT=1 duplex_stress.sh` 0 failing on each (the 2Pre's informational 64/256 non-RT leg lost one ramp to an
+    `arecord` overrun with clean driver telemetry, as before); no stuck stop, reset or fault in any run. The
+    stop check's reset path was exercised on the Red with a test-only lever skipping the stop write (warning,
+    secondary bus reset, five good streams after); the laptop has never produced a real stuck stop. A first tag
+    the same afternoon (on a Red-only test, without the stop check) was withdrawn before push. srcversion
+    `F3BC7C476CC18F08A89E503` = the tested build's. Trap seen installing it: `load_build.sh` leaves the card's
+    PipeWire profile `off` and WirePlumber restores that after a reboot, so a card can vanish from GNOME with the
+    driver fine; `pactl set-card-profile <card> pro-audio`.
+  - **Version 0.5.4 from Dec 1 2026** (snd-clarett `a7c2c6d`, tag `v0.5.4`; the changes are `c401995`, `7463161`,
     `6946fcc`): the converter latency (STREAM_INFO a = playback, b = record) in each direction's ALSA delay; the PCI
     reset hooks and an automatic reset of a unit whose engine raised no period (once closed, at most every 30 s); the
     engine stopped with `0x110 = 0` alone, as the vendor does. **Tested on all five models** (laptop, Dec 1): delay
@@ -803,7 +819,7 @@ sudo make -C snd-clarett wireplumber-install   # per-model names in PipeWire/GNO
     0.1.1 from the public repo's first commit through every change up to the TX guard. Bumped in
     dkms.conf and both specs, which `make rpm-*` checks agree.
   - **The specs carry a dated `%changelog` (operator's call, Oct 19 2026): release dates in the specs are
-    exempt from the no-dates rule.** Add an entry to both specs with each version bump. **First tag: `v0.2.0`** (annotated, on snd-clarett `075a53b`, Oct 19 2026); **`v0.2.1`** (annotated, on `293be10`, Oct 21 2026); **`v0.2.2`** (annotated, on `736a99d`, Oct 23 2026); **`v0.2.3`** (annotated, on `162e980`, Oct 23 2026); **`v0.3.0`** (annotated, on `96bc47f`, Nov 4 2026); **`v0.4.0`** (annotated, on `44ddc6d`, Nov 13 2026); **`v0.4.1`** (annotated, on `b1adab0`, Nov 17 2026); **`v0.4.2`** (annotated, on `6641cf6`, Nov 19 2026); **`v0.5.0`** (annotated, on `0c25efa`, Nov 23 2026); **`v0.5.1`** (annotated, on `3241d88`, Nov 24 2026); **`v0.5.2`** (annotated, on `ff5a963`, Nov 24 2026); **`v0.5.3`** (annotated, on `6da430e`, Nov 24 2026); **`v0.5.4`** (annotated, on `a7c2c6d`, Dec 1 2026). Tag each release as `vX.Y.Z` on its version commit.
+    exempt from the no-dates rule.** Add an entry to both specs with each version bump. **First tag: `v0.2.0`** (annotated, on snd-clarett `075a53b`, Oct 19 2026); **`v0.2.1`** (annotated, on `293be10`, Oct 21 2026); **`v0.2.2`** (annotated, on `736a99d`, Oct 23 2026); **`v0.2.3`** (annotated, on `162e980`, Oct 23 2026); **`v0.3.0`** (annotated, on `96bc47f`, Nov 4 2026); **`v0.4.0`** (annotated, on `44ddc6d`, Nov 13 2026); **`v0.4.1`** (annotated, on `b1adab0`, Nov 17 2026); **`v0.4.2`** (annotated, on `6641cf6`, Nov 19 2026); **`v0.5.0`** (annotated, on `0c25efa`, Nov 23 2026); **`v0.5.1`** (annotated, on `3241d88`, Nov 24 2026); **`v0.5.2`** (annotated, on `ff5a963`, Nov 24 2026); **`v0.5.3`** (annotated, on `6da430e`, Nov 24 2026); **`v0.5.4`** (annotated, on `a7c2c6d`, Dec 1 2026); **`v0.6.0`** (annotated, on `ed6edab`, Dec 11 2026). Tag each release as `vX.Y.Z` on its version commit.
 - **★ USERSPACE INSTALL IS fcp-support's, AND END USERS NEVER TOUCH THIS REPO (Sep 25 2026, operator's
   call).** The intent is that fcp-support ships the maps. **AT THE MOMENT only our fork does**
   (github.com/JustALawnGnome7/fcp-support, `snd_clarett` branch): the maps are in its `data/`, and its
@@ -813,8 +829,8 @@ sudo make -C snd-clarett wireplumber-install   # per-model names in PipeWire/GNO
   the branch before blaming anything else. This repo GENERATES the maps (`tools/gen_fcp_maps.py` ->
   `fcp-server-data/`, the source of record), then they are copied into the fork and committed there —
   see `fcp-server-data/README.md`. The top-level Makefile, which only installed maps, was removed as
-  redundant (and a stale copy installed last would silently win). The WirePlumber drop-in ships with
-  the driver (`snd-clarett/`).
+  redundant (and a stale copy installed last would silently win). The udev naming rules ship with
+  the driver (`snd-clarett/udev/`); the WirePlumber drop-in that did that job is removed (Dec 11 2026).
 - **PREFIX is `/usr/local` everywhere — don't qualify it.** fcp-support and alsa-scarlett-gui both
   default there, so a bare `sudo make install` in each is correct and consistent. The prefix must
   agree because fcp-server compiles its DATADIR in (`-DDATADIR=$(PREFIX)/share/fcp-server`), so maps
@@ -824,12 +840,12 @@ sudo make -C snd-clarett wireplumber-install   # per-model names in PipeWire/GNO
   stale `/usr/local` install silently shadows a freshly built `/usr` one — the unit keeps launching
   the old binary and nothing reports an error. `sudo make uninstall PREFIX=<old>` in fcp-support
   before switching, and check with `systemctl cat 'fcp-server@*'` that `ExecStart` is the binary you
-  just built. The WirePlumber drop-in reaches `/usr/local/share` via `XDG_DATA_DIRS`, not via
-  WirePlumber's own prefix — and it does so whether or not the variable is set, because
-  `/usr/local/share/:/usr/share/` is the XDG *default* that WirePlumber's config lookup falls back to.
-  (Don't read a set `XDG_DATA_DIRS` in the systemd user manager as the reason it works: on this box
-  that is flatpak's `profile.d` rewriting it, which is incidental.) Packages should use `PREFIX=/usr`;
-  `/etc/wireplumber/wireplumber.conf.d/` is read too but belongs to the user's own overrides.
+  just built. **The same trap hit the udev naming rules (Dec 11 2026):** a test `make udev-install`
+  left `/usr/local/lib/udev/rules.d/79-clarett-naming.rules` beside the 0.6.0 package's
+  `/usr/lib/udev/rules.d/` copy, and udev lets the `/usr/local` one win; remove a test install with
+  `sudo make -C snd-clarett udev-uninstall`. Packages should use `PREFIX=/usr`. (History: the removed
+  WirePlumber drop-in reached `/usr/local/share` through the XDG default data dirs, not WirePlumber's
+  own prefix.)
 - **★ `Clarett.conf` — WHY THE CARD WAS INVISIBLE TO JUCE APPS (Sep 10 2026, 8PreX in TONE3000).
   SCRAPPED FROM snd-clarett FOR NOW (Sep 24 2026, operator's call)** — no route installs it any more
   (Makefile `alsa-install`, both specs, `dkms-install` all dropped), so JUCE apps are back to not listing
@@ -1418,6 +1434,26 @@ sudo make -C snd-clarett wireplumber-install   # per-model names in PipeWire/GNO
       position nonzero) and then records whether it drains given time (up to 50 ms), the capture
       descriptors around the frozen position, and what releases it: `0x110 = 0` again, then the old full stop
       (`0x20c`/`0x30c`/`0x108 = 0`); if nothing, it resets at once, before the next arm, so no stream is lost.
+    **★★★ Dec 11 2026, the same day: ONLY A RESET RELEASES A STUCK STOP — AND RESETTING AT THE STOP MAKES THE
+    WEDGE INVISIBLE.** That build (srcversion `FE875E77D84CB80515D8AA2`, never committed): after every stop, if
+    `0x110` still reads 1 it logs the capture descriptors around the frozen position, then tries time (50 ms),
+    `0x110 = 0` again (5 ms), the old full stop (`0x20c`/`0x30c`/`0x108`/`0x110 = 0`, 5 ms), and if none
+    works resets the unit before the next arm. Checked first on the laptop's Red with the stop skipped
+    (`wd_nostop`): caught every time, released by the second write in 6-10 us (an engine never told to
+    stop). ASRock, 8PreX, steady 192 kHz, stopped by the operator after 1.07 h: **967 cycles, 0 failed, 1
+    stuck stop** (cycle 12; ~1 per 1000 as before), 0 zero-period streams, 1 reset, 5 of 967 windows >= 40 ms.
+    - **The same signature:** capture at 8 at `stop-pre`, 9 after the stop, `0x110` = 1, playback idle.
+      The descriptor it hung on, `desc[9]`, is a plain fragment (no IRQ or wrap flag, place 10 of 64 in the
+      period), its fragment holding audio-like words (the ring is reused, so not proof it was written).
+    - **Nothing on the register side releases it:** still 1 after 50 ms with capture frozen at 9 (hung, not
+      slow), after `0x110 = 0` again, and after the full stop (which cleared `0x20c` and `0x108` but left
+      capture and `0x110` as they were).
+    - **The reset before the next arm worked:** the next `arm-pre` read the post-reset state (all zero) and
+      cycle 13 streamed; the summary shows a reset and no failed cycle, no zero-period warning. So the fault
+      is inside the device's capture engine and only a bus reset clears it, but the driver can hide it
+      entirely by checking `0x110` bit 0 after every stop and resetting in the gap between streams.
+    - **In 0.6.0 (snd-clarett `89f7e94`):** the driver checks `0x110` after every stop and resets at once if
+      the engine has not gone idle. Tested on all five models (no false trigger) and its reset path on the Red.
 - **★★ THE "EXCESSIVE POLLING CAUSED THE SKIPS" CONCLUSION DOES NOT REPRODUCE ON A FREEZE-FREE HOST
   (Sep 17 2026, 2Pre, ASUS ROG Zephyrus laptop / Intel, behind the HP TB3 dock).** The July 23 2026
   cluster that blamed control traffic for playback skips — `70afc2c` "rate-limit meter polling — the
