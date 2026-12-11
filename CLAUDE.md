@@ -1317,11 +1317,62 @@ sudo make -C snd-clarett wireplumber-install   # per-model names in PipeWire/GNO
       pointers match good arms'.
     - The journal holds 7560 handshakes for 8091 cycles (the run's 917 MB kernel log; likely journald
       rate-limiting); all 9 wedges were logged.
-    - **Next, proposed:** two ~4.5 h runs on the same build, `RATES="48000 192000"` (every change enters or
-      leaves quad speed: ~7 wedges expected) and `RATES="48000 96000"` (none does: 0 expected). If it splits
-      that way the trigger is the quad-speed change, and the place to look is what the device reconfigures
-      for it (S/MUX: ADAT down to 2 channels per port). The build stays uncommitted; it does not fix the
-      wedge, though it removes the old-rate tail.
+    - **Next, proposed:** two ~4.5 h runs on the same build, `RATES="48000 192000"` and `RATES="48000 96000"`,
+      to test whether entering or leaving quad speed is the trigger. The build stays uncommitted; it does not
+      fix the wedge, though it removes the old-rate tail.
+    **★★ Dec 8 2026: `RATES="48000 192000"`, 4.5 h — 3 WEDGES, ALL ON 192 -> 48; ENTERING QUAD SPEED FROM 48 kHz
+    IS CLEAN.** Same unit, host and clock-wait build, after a power cycle: **4046 cycles, 3 wedged**, each a
+    single cycle, reset, the next cycle good; 0 clock-wait timeouts, 0 late responses, 28 poison checks all 0,
+    0 IOMMU faults, 0 WARN, 23 of 4043 windows >= 40 ms; the journal kept all 4046 handshakes this time.
+    | previous -> new rate | arms | re-clock (min / median / max ms) | wedged |
+    |---|---|---|---|
+    | 48k -> 192k | 2023 | 100.7 / 111.2 / 121.5 | 0 |
+    | 192k -> 48k | 2022 | 100.7 / 111.1 / 121.4 | 3 |
+    - **All four rate-change runs together (Dec 4, 5, 7-8, 8):** 192 -> 48 13 wedges in ~9900 arms (~1.3 per
+      1000, the same each night); 96 -> 192 15 in ~7900 (~1.9); 48 -> 96 0 in ~7900; 48 -> 192 0 in 2023
+      (~4 expected at the 96 -> 192 rate; 0 by chance ~2 %). So "touches quad speed" is NOT the pattern.
+    - **Revised reading: every wedge so far followed a stream at 96 or 192 kHz; every change out of 48 kHz
+      has been clean.** The trigger looks like leaving a double- or quad-speed rate. 3 against the ~7
+      expected from 192 -> 48 alone is low but within chance (~7 %).
+    - **Next:** `RATES="48000 96000"`, 4.5 h on the same build. Leaving a high rate predicts wedges on 96 -> 48
+      only (~3 at 1-2 per 1000); the quad-speed reading predicts none on either change.
+    **★★ Dec 8 2026: `RATES="48000 96000"`, 4.5 h — 3 WEDGES, 2 ON 96 -> 48 AND THE FIRST EVER ON 48 -> 96.** Same
+    unit, host and clock-wait build, after a power cycle: **4046 cycles, 3 wedged**, each a single cycle, reset,
+    the next cycle good; 0 clock-wait timeouts, 0 late responses, 0 blackouts, 28 poison checks all 0, 0 IOMMU
+    faults, 0 WARN, 10 of 4043 windows >= 40 ms; the journal kept all 4046 handshakes.
+    | previous -> new rate | arms | re-clock (min / median / max ms) | wedged |
+    |---|---|---|---|
+    | 48k -> 96k | 2023 | 100.6 / 111.1 / 121.5 | 1 |
+    | 96k -> 48k | 2022 | 100.7 / 111.2 / 121.5 | 2 |
+    - **No quad speed in the run and still 3 wedges:** quad speed is out as a factor.
+    - **"Every wedge follows a 96 or 192 kHz stream" no longer holds absolutely**, but it holds as a strong
+      tendency. Over all five rate-change runs: changes out of 96 or 192 kHz (96 -> 192, 192 -> 48, 96 -> 48)
+      30 wedges in ~19,800 arms (~1.5 per 1000); changes out of 48 kHz (48 -> 96, 48 -> 192) 1 in ~11,900
+      (~0.1 per 1000); steady 48 kHz with no change (Dec 3) 0 in 8091.
+    - Wedged arms again unremarkable: their waits at the 61st, 91st and 29th percentiles; handshake, arm
+      registers and the previous stream's stop pointers as in good arms. Lock lagged the rate by a poll or
+      more in 144 waits, the lock-lost latch absent in 28 (as Dec 7-8).
+    - (Journal timestamps put each wedged stream's stop 20-37 ms after its arm while the warning says
+      101-108 ms: journald receive times batch kernel lines, see the measurement correction under the Bennett
+      port step 5 part 3. Not an anomaly.)
+    - **Next:** `RATES="192000"`, 4.5 h on the same build: every stream follows a 192 kHz stream, but with no
+      rate change (and so no clock wait). Wedges at ~1-2 per 1000 would make the previous stream's high rate
+      the trigger; none would mean the rate change is needed too.
+    **★★ Dec 8-9 2026: `RATES="192000"`, 4.5 h — 5 WEDGES WITH NO RATE CHANGE AT ALL.** Same unit, host and
+    clock-wait build; the first arm found the device at 48 kHz (so power-cycled since the 48<->96 run, whose
+    last stream was at 96 kHz), and the wait ran only on that arm. **4046 cycles, 5 wedged**, each a single
+    cycle, reset, the next cycle good; 0 late responses, 0 blackouts, 28 poison checks all 0, 0 IOMMU faults,
+    0 WARN, no failed resets, 18 of 4041 windows >= 40 ms. 192k -> 192k: 4045 arms, 5 wedged (~1.2 per 1000),
+    against steady 48 kHz (Dec 3) 0 in 8091.
+    - **A rate change is not needed.** Over all six runs, grouped by the PREVIOUS stream's rate: after a 96 or
+      192 kHz stream (96 -> 192, 192 -> 48, 96 -> 48, 192 -> 192) 35 wedges in ~23,800 arms (~1.5 per 1000);
+      after a 48 kHz stream (48 -> 96, 48 -> 192, 48 -> 48) 1 in ~20,000. Grouping by the NEW stream's rate
+      does not separate them (into 48 kHz from 96/192: 15 in ~11,900; into 96/192 from 48: 1 in ~11,900).
+    - **Reading: a wedge follows a stream that ran at 96 or 192 kHz**, whatever comes next, so the previous
+      high-rate stream's run or teardown is the suspect, not the arm or the re-clock. The clock wait has no
+      bearing on the wedge; its only effect is removing the old-rate tail.
+    - **Next:** compare the stream before each of the five wedges with the ~4000 healthy 192 kHz streams
+      (stop pointers, periods, `gapmax`, cause bits, teardown timing): equal terms, no new run.
 - **★★ THE "EXCESSIVE POLLING CAUSED THE SKIPS" CONCLUSION DOES NOT REPRODUCE ON A FREEZE-FREE HOST
   (Sep 17 2026, 2Pre, ASUS ROG Zephyrus laptop / Intel, behind the HP TB3 dock).** The July 23 2026
   cluster that blamed control traffic for playback skips — `70afc2c` "rate-limit meter polling — the
