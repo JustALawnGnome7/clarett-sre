@@ -13,7 +13,7 @@ to stream and to attach a unit nobody has seen; userspace decides what the unit 
   not answer. snd-usb-audio's `USB<vid>:<pid>` shape. Known values: Clarett 8Pre `0001:0001`,
   8PreX `0001:0002`, 4Pre `0001:0003`, 2Pre `0001:0004`, Red 8Line `0002:0006`. fcp-server's and the
   GUI's slug parsers scan the token list for `Clarett:`, so the extra token changes nothing for them.
-- **Who reads the slug today:** fcp-server (`get_clarett_slug()`, the map file names
+- **Who read the slug (before steps 1-2):** fcp-server (`get_clarett_slug()`, the map file names
   `fcp-devmap-<slug>.json` / `fcp-alsa-map-<slug>.json`), alsa-scarlett-gui
   (`alsa_get_clarett_slug()`, the card's key, which also names its saved config,
   `~/.config/alsa-scarlett-gui/<slug>.conf`). No UCM profile uses `${CardComponents}`.
@@ -44,7 +44,17 @@ to stream and to attach a unit nobody has seen; userspace decides what the unit 
    red-8line`; no table -> `no fcp-models.json found; ...`; the Red 8Line maps loaded each time.
    Not yet installed as the system fcp-server. fcp-server could also ask `0x800005` itself over
    the hwdep; the component is still wanted for the GUI and WirePlumber, which do not speak FCP.
-2. **alsa-scarlett-gui reads the same table** (or asks fcp-server), falling back to the slug.
+2. **alsa-scarlett-gui off the slug. DONE Dec 11 2026 (GUI fork `ea59c24`).** The GUI never used
+   the slug to identify the model (port names and layouts key on the card name), only as
+   `card->serial`, the key for saved state (`~/.config/alsa-scarlett-gui/<key>.conf`, the
+   initial config, presets) and the window title, because the unit serial once read as a
+   placeholder. Operator's choice: key on the UNIT SERIAL, the driver's PCI `serial` file (the GUI
+   looked one level up, where USB keeps it), so each unit keeps its own state as USB units do;
+   fall back to the model ID (`fcp-<family>-<model>`), then the slug. Files saved under the slug
+   are copied to the new key on a unit's first appearance, never overwriting, so a second unit of
+   a model adopts them too. snd-clarett cards are recognised by driver name `Clarett`. Tested on
+   the Red 8Line: state and init config adopted, title shows the serial, a second start adopts
+   nothing and keeps changes.
 3. **WirePlumber naming on the ID:** rules match `api.alsa.card.components` instead of
    `api.alsa.card.name`; verify a `~` match works on the installed WirePlumber first. Then the
    driver's card name can be the family ("Clarett", "Red") with the per-model name supplied by
