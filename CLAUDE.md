@@ -1377,6 +1377,47 @@ sudo make -C snd-clarett wireplumber-install   # per-model names in PipeWire/GNO
       bearing on the wedge; its only effect is removing the old-rate tail.
     - **Next:** compare the stream before each of the five wedges with the ~4000 healthy 192 kHz streams
       (stop pointers, periods, `gapmax`, cause bits, teardown timing): equal terms, no new run.
+      **Done Dec 11 2026: nothing in the logged telemetry separated them** (periods, stop pointers, cause,
+      `gapmax`/`readmax`, error counters, prepare wait, stop -> handshake gap all as healthy streams), so
+      the state had to be in registers the driver did not log. Hence the next run.
+    **★★★ Dec 11 2026: THE STREAM BEFORE A WEDGE DOES NOT FINISH STOPPING — ITS CAPTURE BLOCK HANGS ON ONE
+    LAST DESCRIPTOR.** A scratch dump build on the clock-wait build (srcversion `50154D4895CFAD37148FE42`,
+    never committed) logs one register line per stream at `arm-pre`, `arm-post`, `run`, `stop-pre`
+    (before `0x110 = 0`), `stop-post` (after it) and, on a zero-period stream, 20 ms later: `0x104`-`0x110`
+    and both blocks' `+0x04`-`+0x2c`, plus the cause blocks where the sweep would read them anyway. ASRock,
+    8PreX, `RATES="192000"`, 4.5 h: **4046 cycles, 7 wedged**, each reset, the next cycle good; 0 late
+    responses, 0 blackouts, 0 IOMMU faults, 17 of 4039 windows >= 40 ms; every stream's dumps logged.
+    | `0x110` read right after the stop wrote 0 | stops | the next stream |
+    |---|---|---|
+    | `0` | 4031 | 4031 fine |
+    | `1` | 7 | **7 wedged** |
+    (The other 7 stops reading `1` are the wedged streams' own, followed by the reset.) No exception either way.
+    - **`0x110` reads `1` whenever the engine runs** (`arm-post` right after writing 7, `run`, `stop-pre`:
+      4046/4046) and `0` after a normal stop: bits 1-2 never read back. The vendor never reads it (139
+      writes, 7 or 0, in all captures), so its read meaning is ours to infer: bit 0 stuck at 1 fits an
+      "engine busy until both blocks are idle" status (operator's reading), unproven.
+    - **The stop write DID land:** in all 7 the playback block stopped exactly as on a good stop (position
+      and level 0 at `stop-post`). Only capture did not settle: on a good stop its position (`+0x20`)
+      reads 0 straight after; on a stuck one it reads ONE UNIT PAST `stop-pre` (6 -> 7, 3 -> 4, 8 -> 9, 5 -> 6,
+      ...) and is still exactly there a second later at the next `arm-pre`, with `0x110` still 1. So capture
+      started one more descriptor and never completed it (operator's reading). `stop-pre` itself is
+      unremarkable (positions 3-8, as healthy streams).
+    - **The next arm cannot start it:** after programming both blocks and `0x110 = 7`, both read `m=1ff`
+      (never fetched) and no period comes. The reset clears it. This is also why Oct 16's wedge persisted
+      for days: no reset then, and a module reload does not touch the device.
+    - **So the wedge's trigger is in the previous stream's stop, the arm is only the victim**, which is why
+      a wedge follows a 96/192 kHz stream. Speculation, untested: capture fetches more often at high rates,
+      so a stop landing mid-fetch is likelier there.
+    - **Red 8Line on the laptop the same day, same dump build plus stop levers (`wd_stop_frag`,
+      `wd_stop_ns`, `wd_nostop`; never committed): 0 wedges in every attempt to provoke one** at 192 kHz:
+      180 x 1 s streams back to back, 300 x 150 ms streams (6/s), 200 each with the stop placed at unit
+      0/1/16/31 of the period (`hit=1` every time), and 200 with NO stop at all (each next arm reprogrammed a
+      running engine and streamed normally). The Red has never wedged, so these are weak negatives; the
+      Clarett equivalent needs the one TB2 cable.
+    - **Next:** a build that, after the stop, watches for the stuck state (`0x110` bit 0 still set, capture
+      position nonzero) and then records whether it drains given time (up to 50 ms), the capture
+      descriptors around the frozen position, and what releases it: `0x110 = 0` again, then the old full stop
+      (`0x20c`/`0x30c`/`0x108 = 0`); if nothing, it resets at once, before the next arm, so no stream is lost.
 - **★★ THE "EXCESSIVE POLLING CAUSED THE SKIPS" CONCLUSION DOES NOT REPRODUCE ON A FREEZE-FREE HOST
   (Sep 17 2026, 2Pre, ASUS ROG Zephyrus laptop / Intel, behind the HP TB3 dock).** The July 23 2026
   cluster that blamed control traffic for playback skips — `70afc2c` "rate-limit meter polling — the
