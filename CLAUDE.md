@@ -593,6 +593,9 @@ spec/provenance/                    The RE lab notebook: the evidence trail behi
                                     router pins for the re-pinning second ADAT port (8PreX, Red), (3) the
                                     0x006004 sync word -- ALL DONE Oct 2 2026, with results. Its "Also
                                     open" list remains; 8PreX ADAT 2 and Wordclock are verified.
+  clarett-model-key-plan.md         PLANNED (Dec 11 2026): retire the model slug; the driver publishes
+                                    FCP<family>:<model> (step 0) and userspace (fcp-server, the GUI,
+                                    WirePlumber) identifies the model; the driver keeps family defaults.
   clarett-packaging.md              DKMS + akmod packaging, Secure Boot and licensing: the full record
                                     (summarised under Build & test).
   clarett-buffer-latency.md         The ALSA buffer-ceiling work, tx_guard, PipeWire's adaptation, the
