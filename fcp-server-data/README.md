@@ -4,11 +4,35 @@ Device-map / control-map files for driving the Clarett Thunderbolt line with
 Geoffrey Bennett's user-space [`fcp-server`](https://github.com/geoffreybennett/fcp-support),
 paired with `snd-clarett` supplying the FCP hwdep.
 
-These are keyed on the **model slug** the driver publishes in the card's ALSA
-components string as `Clarett:<slug>` (`clarett-2pre`, `clarett-4pre`, `clarett-8pre`,
-`clarett-8prex`, `red-8line`, `red-16line`, `red-4pre`, `red-8pre`; see `alsactl info <card>`) — because the whole line shares PCI id `1cb5:0002`, the slug, not
-the PCI id, selects the per-model map. Stock fcp-server keys map filenames on the
-USB product id, so this needs the `map_key` support on the `snd_clarett` branch.
+The whole line shares PCI id `1cb5:0002`, so the PCI id cannot select a per-model map.
+Each model's pair is named by a **stem** (`clarett-2pre`, `clarett-4pre`, `clarett-8pre`,
+`clarett-8prex`, `red-8line`, `red-16line`, `red-4pre`, `red-8pre`), and fcp-server finds
+the stem from the card's ALSA components string (see `alsactl info <card>`), where
+`snd-clarett` publishes two tokens:
+
+- `FCP<family>:<model>` — the unit's own model ID (`0x800005`), four hex digits each, e.g.
+  `FCP0002:0006` on a Red 8Line. fcp-server looks it up in **`fcp-models.json`**, which maps
+  each ID read from a real unit to its stem:
+
+  | ID | stem |
+  |---|---|
+  | `0001:0001` | `clarett-8pre` |
+  | `0001:0002` | `clarett-8prex` |
+  | `0001:0003` | `clarett-4pre` |
+  | `0001:0004` | `clarett-2pre` |
+  | `0002:0006` | `red-8line` |
+
+- `Clarett:<slug>` — the model the driver picked; the slug is the stem. The fallback when
+  the ID is missing (an older driver, a unit that did not answer), the table is missing,
+  or the table does not list the ID (the Red 16Line, 4Pre and 8Pre, never read). It also
+  wins a disagreement, with a warning: until a Red 4Pre or 8Pre has been read, whether it
+  reports its own ID or its Line twin's is unknown, and the driver tells the twins apart
+  by the unit's Thunderbolt controller.
+
+fcp-server logs the key it chose (`Map key: red-8line`), and why it fell back if it did.
+The slug is to be retired eventually (`spec/provenance/clarett-model-key-plan.md`); new
+code should key on the `FCP` token. Stock fcp-server keys map filenames on the USB product
+id, so all of this needs the `map_key` support on the `snd_clarett` branch.
 
 Clean-room: authored from our own interface facts (`spec/provenance/clarett-control-plane.md`,
 `snd-clarett/clarett.h`), never from any vendor device map.
@@ -32,6 +56,9 @@ releasing:
 python3 tools/gen_fcp_maps.py
 cp fcp-server-data/fcp-*.json ../fcp-support/data/
 ```
+
+The glob takes `fcp-models.json` too. The generator writes it from its `FCP_MODEL_IDS`
+table, which lists only IDs read from a unit, and checks that each stem has both map files.
 
 A regenerated map that has not been copied across is not installed, and nothing says so --
 diff `fcp-support/data/` against `fcp-server-data/` when something that was fixed stops

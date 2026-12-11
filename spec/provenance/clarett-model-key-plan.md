@@ -7,7 +7,7 @@ to stream and to attach a unit nobody has seen; userspace decides what the unit 
 
 ## Where things stand
 
-- **Step 0, DONE (Dec 11 2026, uncommitted):** the driver publishes the unit's own `MODEL_ID`
+- **Step 0, DONE (Dec 11 2026, snd-clarett `5364ebc`):** the driver publishes the unit's own `MODEL_ID`
   answer as a second card component, `FCP<family>:<model>` in four hex digits each
   (`Clarett:clarett-8prex FCP0001:0002`), whichever model entry it picked; absent if the unit did
   not answer. snd-usb-audio's `USB<vid>:<pid>` shape. Known values: Clarett 8Pre `0001:0001`,
@@ -30,15 +30,20 @@ to stream and to attach a unit nobody has seen; userspace decides what the unit 
 
 ## Steps
 
-1. **fcp-server keys on `FCP<family>:<model>`** (fork). A userspace table, e.g.
-   `data/fcp-models.json`: `{ "0001:0002": "clarett-8prex", ... }` naming the map stem, so the map
-   files and the GUI's config files keep their names (no user migration). Order: `FCP` component
-   through the table; else the `Clarett:` slug (old drivers); else no map. The twin rule moves here
-   for the unseen Red 4Pre/8Pre/16Line: if the table lists a twin pair under one ID (or the ID is
-   unknown and the geometry matches), read the endpoint's parent bridge
-   (`readlink -f /sys/bus/pci/devices/<bdf>`, Alpine Ridge = Line model), as the driver does now.
-   fcp-server could also ask `0x800005` itself over the hwdep, needing no driver support at all;
-   the component is still wanted for the GUI and WirePlumber, which do not speak FCP.
+1. **fcp-server keys on `FCP<family>:<model>`** (fork). **WRITTEN AND TESTED Dec 11 2026,
+   uncommitted.** `get_clarett_map_key()` (`server/device-ops.c`) looks the token up in
+   `fcp-models.json` (found like the maps: `FCP_SERVER_DATA_DIR`, the current directory,
+   `DATADIR`), which `tools/gen_fcp_maps.py` writes from its `FCP_MODEL_IDS`: the five IDs read
+   from units, each to its map stem (= the slug, so map and GUI config names stay). Fallback to
+   the `Clarett:` slug when the token, the table or the entry is missing, each logged; the slug
+   also WINS A DISAGREEMENT (warning), because whether a Red Pre reports its own ID or its Line
+   twin's is unknown and only the driver can tell the twins apart today. `Map key: <stem>` at
+   info on every start. Installed by `make install`, the deb and the RPM spec. Tested on the Red
+   8Line (laptop), fcp-server run by hand against card 2: table present -> `Model ID 0002:0006:
+   map red-8line`; table without the Red -> `not in fcp-models.json; using the driver's model
+   red-8line`; no table -> `no fcp-models.json found; ...`; the Red 8Line maps loaded each time.
+   Not yet installed as the system fcp-server. fcp-server could also ask `0x800005` itself over
+   the hwdep; the component is still wanted for the GUI and WirePlumber, which do not speak FCP.
 2. **alsa-scarlett-gui reads the same table** (or asks fcp-server), falling back to the slug.
 3. **WirePlumber naming on the ID:** rules match `api.alsa.card.components` instead of
    `api.alsa.card.name`; verify a `~` match works on the installed WirePlumber first. Then the
@@ -56,9 +61,22 @@ to stream and to attach a unit nobody has seen; userspace decides what the unit 
 
 ## Open questions
 
-- Do the Red twins share a `MODEL_ID`? Needs a reply from a Red 4Pre, 8Pre or 16Line
-  ([[pending-red-twin-id-and-host-state]] in memory). If each answers its own ID, the twin rule
-  disappears everywhere, including step 1.
+- **Do the Red twins share a `MODEL_ID`?** Needs a reply from a Red 4Pre, 8Pre or 16Line.
+  The operator's hypothesis (`clarett-opcode-inference.md` §11) is one list of model names
+  shared by every family, numbered as each name first shipped: 8Pre 1, 8PreX 2, 4Pre 3, 2Pre 4,
+  16Line 5, 8Line 6 (and, extending it, PCIeNX 7, TNX 8; RedNet = family 3). It predicts Red
+  8Pre `{2, 1}`, Red 4Pre `{2, 3}`, Red 16Line `{2, 5}`. Consequences either way:
+  - **If it holds:** the model word alone is NOT unique (model 3 is the Clarett 4Pre and the Red
+    4Pre), so the `FCP<family>:<model>` pair is the key, as published; and the ID separates the
+    twins (`{2, 3}` vs `{2, 6}`, `{2, 1}` vs `{2, 5}`). Add the three to both tables, remove
+    `tb_gen` and the Thunderbolt-controller check from the driver, drop fcp-server's "the slug
+    wins" rule, and identification works under VM passthrough. Step 5 then needs nothing more.
+  - **If a Red Pre reports its Line twin's ID:** the ID can never separate the twins. Before the
+    slug can go, fcp-server needs the twin check itself (the endpoint's parent bridge,
+    `readlink -f /sys/bus/pci/devices/<bdf>`, Alpine Ridge = Line model), and under passthrough a
+    Red Pre would get its Line twin's maps unless something else (the appspace type word, flash)
+    tells them apart.
+  Until then the predictions stay out of both tables.
 - Does WirePlumber's match syntax take a substring/regex on `api.alsa.card.components`
   (step 3)?
 - Is a family-only card name acceptable in `aplay -l` and `/proc/asound/cards` (step 3)?
