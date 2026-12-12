@@ -722,6 +722,17 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
     kernel-modules-extra-<ver>` version-pinned, `dracut -f --kver <ver>`.
   - **Never install both routes**: akmod uses `extra/snd-clarett/snd-clarett.ko.xz`, DKMS a flat
     `extra/snd-clarett.ko.xz`. `modinfo -n snd-clarett` names the winner.
+    **★ And undoing both is order-sensitive (found Dec 11 2026 on the ASRock, which had the 0.4.0 akmod AND
+    DKMS 0.4.1-0.6.0):** DKMS moves a same-named module it finds into its "original module" archive
+    (`dkms status` says "Original modules exist"), so `dnf remove` of the akmod's kmod packages reports
+    "remove failed: No such file", and `dkms remove` of an old version then RESTORES the archived akmod
+    module, owned by no package, under `extra/snd-clarett/` for every kernel it covered (here 0.4.0 came back
+    for two older kernels, and a third directory survived its kernel's removal). Clean exit to DKMS: remove
+    the akmod packages, `dkms remove` the old versions, then delete every unowned `extra/snd-clarett/`
+    directory (`rpm -qf` says "not owned"), `/var/lib/dkms/snd-clarett/original_module`, and any
+    `/lib/modules/<kver>` left holding only that, and `depmod -a` per kernel. The akmod route's old
+    `-common` package also owned the WirePlumber drop-in, and a `/usr/local` copy from an old
+    `make dkms-install` was there too.
   - The akmod rebuild for a new kernel happens at BOOT (`akmods.service`), by design. Both routes sign
     the module with a locally generated key; the "module verification failed" taint just means the MOK
     is not enrolled. Secure Boot needs `mokutil --import /etc/pki/akmods/certs/public_key.der`
@@ -1454,6 +1465,14 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
       entirely by checking `0x110` bit 0 after every stop and resetting in the gap between streams.
     - **In 0.6.0 (snd-clarett `89f7e94`):** the driver checks `0x110` after every stop and resets at once if
       the engine has not gone idle. Tested on all five models (no false trigger) and its reset path on the Red.
+    **★★ Dec 11 2026, evening: THE 0.6.0 RELEASE BUILD ON THE ASROCK — 3 STUCK STOPS, 3 RESETS, 0 WEDGES.**
+    Same unit and recipe as the dump run (8PreX, steady 192 kHz, 4.5 h, headless, fcp-server running), release
+    srcversion `F3BC7C476CC18F08A89E503` (DKMS): **4046 cycles, 0 failed, 0 zero-period streams**; 3 `did not go
+    idle` warnings, each followed by a device reset (none failed) and a good next cycle ~1 s later; 0 late or
+    lost responses, 28 poison checks all 0, 0 failed meter reads, 0 IOMMU faults, 0 WARN; 5 blackouts, 25 of
+    4046 windows >= 40 ms. The stuck-stop rate (3 in 4046) is the usual ~1 per 1000 within chance; on the same
+    recipe the dump run lost 7 streams. The first real stuck stops the release build has met. **The wedge is
+    handled in 0.6.0**: the device fault remains, but no stream is lost to it.
 - **★★ THE "EXCESSIVE POLLING CAUSED THE SKIPS" CONCLUSION DOES NOT REPRODUCE ON A FREEZE-FREE HOST
   (Sep 17 2026, 2Pre, ASUS ROG Zephyrus laptop / Intel, behind the HP TB3 dock).** The July 23 2026
   cluster that blamed control traffic for playback skips — `70afc2c` "rate-limit meter polling — the
