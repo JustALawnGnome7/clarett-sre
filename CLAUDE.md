@@ -1772,6 +1772,29 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
   (`spec/provenance/clarett-data-plane.md`, final subsection). Still open and narrower: two more of
   the stop class for engines these models lack, or a FETCH-level error (the engine's own FIFO running
   dry), which would fit a bus that never starves and which this rig cannot provoke.
+  **★★ ANSWERED: BIT 4 = PLAYBACK RAN DRY (Nov 17 2026), BIT 5 = CAPTURE (Dec 15 2026; data-plane §22).**
+  Both appear only when `0x108` (frames per descriptor, vendor `0x10`) is lowered to drive the engine
+  faster than the sample clock. Red 8Line, laptop, scratch builds (never committed), 1 s duplex legs:
+  - **At 48 kHz and `0x108` = `0x2` (8x): bit 4 on 97 % of ~25,000 interrupts/s (one per descriptor),
+    playback level 0, capture untouched at 9/9, no bit 5.** Masking bit 4 in `0x104` (`0xf000002f`)
+    leaves just the period interrupts (751/s); `0x100` still shows bit 4, so `0x104` gates the
+    interrupt only.
+  - **At 96 kHz and 8x, with no rate change: bit 5 (`0x100` = `0x30`) at t = 3 ms, on the 7th interrupt,
+    3 runs of 3, and capture's level read 511 (`0x1ff`) at that moment** (9 in every healthy stream and
+    normal stop). At 4x (`0x4`): no bit 5, playback recovers. So bit 5 = capture's counterpart of bit 4
+    (operator's hypothesis). **But capture does not fill, it fails at once:** a per-interrupt trace has
+    its level at exactly 9 on every period interrupt, then `0x1ff` within 114 us (5 descriptors), on an
+    interrupt of bit 5's own, off the period beat. So `0x1ff` is the "no valid level" reset value, not
+    "full". A host-write backlog is not excluded: it would sit in a buffer no register shows.
+  - **★ HAZARD: letting the engine run on after bit 5 took the host down.** The PCIe link went
+    unreachable (`0x100` all-ones) ~96 ms after bit 5 and the laptop hard-locked; a first, unguarded
+    build locked it too. A stop in the interrupt handler on the first bit-5 read (`0x110` = 0) kept four
+    runs clean. **Stream the kernel log off the host for such tests**: journald lost the last five lines,
+    which a live copy on another host kept. Also: the stop writes only `0x110`, so a lowered `0x108`
+    survives into the next stream's rate change.
+  - **Nothing for the driver to change**: it always writes `0x10`, and the 14 ASRock runs of Dec 3-11
+    (~77,000 stream summaries) show neither bit. `0x2` at 48 kHz and `0x4` at 96 kHz move the same
+    24,000 descriptors/s yet behave differently, so the threshold is not a plain descriptor rate.
   The driver now ORs every `0x100` value the servicer reads into `cause=` in the `stream-svc`
   summary and reports an unknown bit at `info` (`stream-cause:`), so the next one to fire announces
   itself. **★ FIRST RUN ON THE ASROCK FOUND A BUG IN THAT TELEMETRY (Nov 13 2026):

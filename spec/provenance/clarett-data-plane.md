@@ -1370,7 +1370,8 @@ every run.
     with it the interrupt storm the first sweep saw: ~25,000/s, one per descriptor at 8x (3000 x 8 = 24,000
     descriptors/s). At 4x the engine keeps its level and raises one interrupt per period as usual. This is
     the fetch-level error the `0x100` work could not provoke (the TX-starvation test starved the HOST side,
-    which the device cannot see). Capture held 9/9 throughout; a capture counterpart (bit 5?) is untested.
+    which the device cannot see). Capture held 9/9 throughout. ~~a capture counterpart (bit 5?) is
+    untested.~~ **Bit 5 provoked Dec 15 2026, at 96 kHz with `0x108` = `0x2`: see §22.**
   - **The level does not depend on the period size, on field B, or on the engine running 4x**: TX low-water
     mark 22 in every such leg, RX 9. It does drop at 96 kHz (Red 18, 8PreX 11) and differs by model, so
     it is set by something else; still undecoded.
@@ -1577,3 +1578,115 @@ its 150 us refill timer and its 1 ms fallback are gone; an hrtimer backstop at t
 sweeps only if no event arrived and counted zero firings on every stream of the release matrix. Full record,
 steps 0-6 and the per-model matrix: `clarett-irq-servicing-plan.md`. Released as 0.5.0.
 
+## 22. `0x100` bit 5 provoked: capture, at 96 kHz and 8x the descriptor rate (Dec 15 2026) `[HW — Red 8Line]`
+
+**Question (operator's):** bit 4 of `0x100` is the playback engine running dry (§18). If bit 5 is
+the capture counterpart, wouldn't capture have to fail the opposite way? It seems its writes to the
+host must fall behind or fail, so the RX buffer fills up instead of draining. Bits 4 and 5 had never
+appeared at the vendor's `0x108` = `0x10`: none in ~150k vendor reads, and in the 14 ASRock
+overnight runs of Dec 3-11 (about 77,000 `stream-svc: stopped` summaries, `cause=` the OR of every
+`0x100` read during the stream) only `0xa0000000`, `0x20000000` and `0`. Those summaries cover only
+reads made while a stream ran.
+
+**Method.** Scratch builds of 0.6.0 (never committed; patch and logs kept off-repo) with module
+parameters for: the `0x108` value written at arm; a sampler logging both blocks' low-water mark
+(`+0x1c`, read first, as the vendor does), level (`+0x18`) and position (`+0x20`) every 50 ms; the
+`0x104` value for the stream (restored to `0xf000003f` at stop); a storm guard in the interrupt handler
+(stop the engine with `0x110` = 0 when N interrupts land within 50 ms); and, in the last build, a stop
+on the first `0x100` read with bit 5 set, logging both blocks' level and position from the handler
+first. One 1 s duplex leg per run (`aplay` + `arecord`, 64/60ch), the kernel log streamed live to
+another host. Laptop, Red 8Line.
+
+**Two hard lock-ups first, both on the first leg above 48 kHz with `0x108` = `0x2`.** The first build
+had no guard and ran every leg in one go; the host froze (hard reset, nothing in the journal past the
+script's start; the stage was never pinned down). Under the 0.5.0+ design every vec0 MSI runs the full
+sweep in hard-IRQ context, which costs more per interrupt than the 0.4.x flag-only handler under which
+§18's 50,804-interrupt leg survived. The second lock-up was on the 96 kHz leg after a clean masked
+48 kHz leg (below). The laptop's journal ended at the leg's start; the live copy on the other host
+held five more lines:
+
+```
++0      leg start 0x108=2 rate=96000 0x104=0xf000002f
++28 ms  rxlvl: arm 0x108=0x2 (reads 0x2) 0x104=0xf000002f
++29 ms  t=0ms tx=0/0 rx=9/9
++51 ms  stream-cause: 0x100=0x00000030 has unknown bits 0x00000020
++147 ms 0x100 read returned ~0 with the device still attached: the link is transiently unreachable
+```
+
+So bit 5 fired 22 ms after the arm, and about 96 ms later the device stopped answering on the link;
+the host locked soon after. **Journald loses the last lines before a hard lock: stream the log off the
+host for any such test.** The stop writes only `0x110` = 0 (as the vendor does), so `0x108` was still
+`0x2` when that leg's prepare sent the rate change: the leg combined a re-clock with the 8x engine.
+
+**Results (each block's level / low-water mark; TX = playback, RX = capture):**
+
+| leg | interrupts (`0x100` reads) | with bit 4 / bit 5 | lowest TX | lowest RX | outcome |
+|---|---|---|---|---|---|
+| `0x10`, 48 kHz (control) | 97 | 0 / 0 | 23 (low-water) | 9 / 9 | clean |
+| `0x2`, 48 kHz, guard 1000 | 1000 in < 50 ms | 968 / 0 | 0 / 0 | 9 (low-water) | guard stopped it |
+| `0x2`, 48 kHz, 1 s | 24,726 | 23,975 / 0 | 0 / 0 | **9 / 9** | clean |
+| `0x2`, 48 kHz, `0x104` = `0xf000002f` | **751** | 750 / 0 | 0 / 0 | 9 / 9 | clean |
+| `0x2`, 96 kHz after a 48 kHz leg, bit 4 masked | — | bit 5 at +22 ms | — | — | **link lost, host locked** |
+| `0x10`, 96 kHz (sets the clock) | 194 | 0 / 0 | 19 / 18 | 9 / 9 | clean |
+| `0x2`, 96 kHz, no rate change, bit 4 masked, x3 | 7 at the stop | 6 / 1 | 0 / 0 | **511 / 9 at the stop** | **bit 5 at t = 3 ms, on the 7th interrupt, every time**; stopped there, clean |
+| `0x4`, 96 kHz, no rate change, bit 4 masked | 751 | 6 / 0 | 19 (early low-water 0) | 9 / 9 | clean |
+
+The three bit-5 stops read identically: `BIT5 stop at t=3ms: 0x100=0x00000030 tx=0/0 rx=511/9`
+(positions `2a/ab`, `2b/ac`, `2c/ad`).
+
+- **The storm at 8x is bit 4: one interrupt per descriptor** (~25,000/s at 48 kHz, 97 % of reads carrying
+  bit 4). Masking bit 4 in `0x104` (`0xf000002f`) leaves exactly the period interrupts (751 in 1 s);
+  `0x100` still shows bit 4 on those reads, so `0x104` gates the interrupt, not the status bit.
+- **At 48 kHz and 8x, capture is unaffected**: level and low-water mark 9 throughout, exactly as at
+  `0x10`, while playback sits empty. Capture's posted writes plus its prefetched descriptors keep up.
+- **Bit 5 needs no rate change.** At 96 kHz with `0x108` = `0x2` it fires within 3 ms, on the same
+  interrupt every run. At 4x (`0x4`) it does not appear and playback recovers after its first six
+  interrupts. So the threshold at 96 kHz lies between 4x and 8x.
+- **Capture is the block involved.** Its level reads 9 in every healthy stream and at every normal stop,
+  and **511 (`0x1ff`) at every bit-5 stop**, against playback 0/0 there and in every 8x leg. That fits
+  the operator's reading in part: bit 5 = capture's counterpart of bit 4. The level does not show the
+  buffer filling, though: a per-interrupt trace (below) has it at 9 until bit 5, then `0x1ff` at once.
+- **Stopping at bit 5 prevents the lock-up**: four runs stopped at the first bit 5 came through clean;
+  the one that ran on after it lost the link ~100 ms later and took the host down. One run each way, so
+  an inference.
+- **Not a plain descriptor-rate threshold.** `0x4` at 96 kHz and `0x2` at 48 kHz both move 24,000
+  descriptors/s; playback recovers in the first and stays empty in the second, and neither raises bit 5.
+  Unexplained.
+- **After the stop**, `0x100` read the stop class `0xf` in most legs but `0` after the full 1 s 48 kHz
+  legs and the 0x4 leg: the stop bits are not always latched by the read straight after the stop write.
+
+**For the driver: nothing to change.** Bits 4 and 5 need `0x108` below the vendor's `0x10`, which the
+driver never writes; the ASRock record (no bit 4 or 5 in ~77,000 stream summaries) agrees. If a guard
+were ever wanted, the cheap and effective one is to stop the engine on bit 5.
+
+**Per-interrupt trace: capture does not fill, it fails at once (same day).** A further scratch build
+records, in the interrupt handler, the first 16 interrupts of each stream (time since start, `0x100`,
+both blocks' level, low-water mark and position); since the low-water mark resets on every read, each
+`min` is the lowest since the previous interrupt. Same rig, 96 kHz, no rate change, bit 4 masked,
+`0x108` = `0x2` (each block's level / low-water mark; RX position in hex):
+
+| # | t | `0x100` | TX | RX | RX position |
+|---|---|---|---|---|---|
+| 2 | 0.70 ms | `0x80000010` | 0/0 | 9/9 | `24` |
+| 3 | 1.37 ms | `0x80000010` | 0/0 | 9/9 | `44` |
+| 4 | 2.04 ms | `0x80000010` | 0/0 | 9/9 | `64` |
+| 5 | 2.70 ms | `0x80000010` | 0/0 | 9/9 | `84` |
+| 6 | 3.37 ms | `0x80000010` | 0/0 | 9/9 | `a4` |
+| **7** | **3.48 ms** | **`0x00000030`** | 0/0 | **511/9** | `a9` |
+| 8 | 3.58 ms | `0x0000000f` (the bit-5 stop's write) | 0/0 | 511/511 | `0` |
+
+(Interrupt 1, in every leg, came before the stream started: idle registers, `0x100` = 0, levels 0/511.)
+
+- **No gradual fill.** Capture held exactly 9 on every period interrupt (~0.66 ms apart) while its
+  engine moved 32 descriptors per interval, 8x the normal rate; the low-water mark of 9 at interrupt 7
+  says it was still 9 within the last interval.
+- **Then 9 to `0x1ff` within 114 us**, in which capture's engine moved only 5 descriptors (`a4` -> `a9`).
+  No queue grows by 502 entries in 5 descriptors, so `0x1ff` here is a "no valid level" value (the
+  registers' reset value), not "full". Bit 5 marks the capture block failing abruptly.
+- **Bit 5 raises its own interrupt, immediately:** interrupt 7 came 114 us after interrupt 6, off the
+  0.66 ms period beat, with no period bit (`0x30`, bit 31 clear).
+- **Not excluded:** a backlog of capture data waiting to be written to the host. The level held 9 at 8x,
+  so it most likely counts descriptors held ahead; a data backlog would sit in a buffer no register here
+  shows. So whether host-write backpressure causes bit 5 cannot be seen from these registers.
+- **Controls, same build:** `0x4`, capture 9/9 on all 16 interrupts, playback 19/18 with two brief dips
+  to 0 (bit 4 on interrupts 9 and 12); `0x10`, capture 9/9, playback 24/23 at first, then 19/18.
