@@ -89,6 +89,78 @@ to stream and to attach a unit nobody has seen; userspace decides what the unit 
 4. **Control-plane follow logic into fcp-server:** `hw_gain_follow` and the Meter Source follow,
    driven by map entries (which outputs have a HW-enable bit, the knob byte, the per-band meter
    tables). Biggest step; independent of the others; removes `out_gains`/`meter_sources`.
+   **STARTED Dec 14 2026: design drafted, decision pending a Clarett capture.**
+   - **The maps already carry the knob-follow inputs** on all four Claretts: the global
+     `monitorVolume` (112), each physical output's `level` and its `hw-gain` member + bit. The Red's
+     maps have `hw-gain` but no `monitorVolume`, so a rule keyed on map content leaves the Red alone,
+     as the driver does. The 8PreX's per-band Meter Source tables (@136/146/156) exist only in the
+     driver.
+   - **Draft design (fcp-server fork, maps from `gen_fcp_maps.py`):** (a) knob-follow switched on by
+     one ALSA-map key (`"hw-gain-follow": true`), run after a notification covering `monitorVolume`,
+     after a user write to an `hw-gain` control (the device raises no event for a SW/HW switch) and
+     once at startup; raw knob byte copied into each HW-controlled output's gain, change-gated,
+     committed with the gain's `notify-device`. (b) Meter Source: the devmap's `meterSource` member
+     gains a `tables` block (three offsets, three 10-byte rows per source value); a write sends the
+     rows, then @184, then the existing `notify-device` 8 (the driver's order). A map without
+     `tables` behaves as today. (c) The driver's copies stay until step 5; testing needs a scratch
+     driver build with both follows off (never committed), or the driver's copy masks fcp-server's.
+   - **The open decision: fcp-server's mirror writes make the driver schedule its debounced flash
+     persist** (a hwdep `DATA_CMD` other than 5), so a continuous mirror would cost one flash save per
+     knob gesture; the driver's own mirror is `nosave`. Hence the question of what the vendor does.
+     The existing captures cannot say: none turns the knob with outputs under hardware control (the
+     8PreX "master volume up" capture is one click of Focusrite Control's own volume, 32/33 = `0x22`
+     + `DATA_CMD{1}` then its 8 KB app-storage write-back; the 8Pre boot capture's 32/33 = `0x7f`
+     writes are bring-up). They do show Focusrite Control saving (`DATA_CMD{5}`) on a debounce after
+     user changes (13 saves in the 8Pre session).
+   - **Red 8Line capture, Dec 14 2026 (RedNet Control 2 in the Windows VM, hot-plugged, laptop; 3 min,
+     kept off-repo in the bench directory, not committed).** Outputs put under the front-panel knob, the knob turned, then
+     switched back to software and to the knob again:
+     | action | RedNet Control writes | `DATA_CMD{5}` |
+     |---|---|---|
+     | knob turned (36 s; taken to be the stretch with no writes) | NONE: only re-read bursts of the output region (`GET_DATA 0x18, 0xfc`), the knob-group block (`0x70, 0x12`) and the three router bands | none |
+     | SW -> HW (three times) | each output's 16-bit gain set to the group level (e.g. −112), its HW-enable byte (`0x60`-`0x67`, one per output) = 1, the group level @`0x70` with `DATA_CMD{6}`, then the 8 KB app-storage write-back | 2.1-2.8 s later |
+     | HW -> SW (twice) | the HW-enable bytes = 0 only; NO gain write | ~2.5 s later |
+     So RedNet Control never mirrors the knob into the software gains (the knob alone causes no write
+     and no save), saves ~2.5 s after its own writes (our driver's persist debounce is 2 s), and sets
+     the gains once, at SW -> HW. Unresolved: whether the DEVICE updates the stored gains as the knob
+     turns (read payloads are invisible to an MMIO trace; check on Linux with `fcp_cfg_read` after a
+     knob turn). Also seen, unidentified: `0x7c` written 2 then 0 and 1 then 0 with `DATA_CMD{2}`.
+   - **Options for the Claretts:** (A) keep the continuous mirror (GUI fader tracks the knob, no jump
+     on HW -> SW; one debounced flash save per gesture through fcp-server); (B) the vendor's model,
+     with our choice of value: write the knob's current value into the gains only at HW -> SW (no jump,
+     no knob-driven writes or saves; the per-output fader does not track the knob, the read-only
+     `Master HW Playback Volume` does). B leaned towards. **Operator's call (Dec 14 2026): take the
+     same capture on a Clarett (Focusrite Control, whose knob is the single byte 112 with no groups)
+     before deciding.**
+   - **Clarett 8PreX capture, Dec 15 2026 (Focusrite Control in the Windows VM, hot-plugged, laptop;
+     ~80 s, kept off-repo in the bench directory, not committed; no time marks, so the actions are
+     read from the trace).** Outputs switched to the knob a pair at a time (1-2 up to 9-10) with a
+     knob sweep after each, then all back to software, then 1-2 to the knob again:
+     | action | Focusrite Control writes | `DATA_CMD{5}` |
+     |---|---|---|
+     | Focusrite Control connects | gains 32/33 = `0x7f` (the knob's value), HW-enable 52 = `0x03` + `DATA_CMD{3}`, the three Meter Source tables @136/146/156 (no @184 write, no `DATA_CMD{8}`), then the 8 KB app-storage write-back | — |
+     | knob turned, outputs under HW | EVERY knob step (~25/s) written into the gain of every HW-controlled output (`SET_DATA` + `DATA_CMD{1}` per byte, the value = the knob byte), each step followed by the 8 KB app-storage write-back | every 3-8 s while it goes on (one landed mid-sweep): a throttle, not a debounce |
+     | SW -> HW (pairs 3-4 .. 9-10, then 1-2 again) | that pair's HW-enable byte (56/60/64/68) = `0x03` + `DATA_CMD{3}`, and the output's Mute and Dim enable bits (bytes 72-74) set, each + `DATA_CMD{3}` | as above |
+     | HW -> SW (all at once) | HW-enable bytes and bytes 72-74 = 0, each + `DATA_CMD{3}`; NO gain write | ~3 s later |
+     | knob turned, outputs under SW | NONE: only re-reads of the monitor region (`GET_DATA 0x18, 0x5c`, 30-50/s) | none |
+     Not settled: whether SW -> HW writes the knob's value into the gains at once (the first gain
+     write came 0.4-0.8 s after each switch, which may be the next knob step). So **Focusrite Control
+     mirrors continuously** (the opposite of RedNet Control on the Red), which is what the driver's
+     `hw_gain_follow` does, but saves to flash as it goes.
+   - **Also from that capture: the per-output Mute/Dim enables follow HW control.** Bytes 72-74 are
+     the descriptor's `enable-hardware-mute` (72 bits 0-7, 73 bits 0-1: outputs 1-10) and
+     `enable-hardware-dim` (73 bits 2-7, 74 bits 0-3), command 3: whether the front-panel Mute/Dim
+     (24/28) act on that output. Known from the descriptor and used by the driver for outputs 1-2 only
+     (set at probe); NEW is that Focusrite Control sets and clears an output's two bits together with
+     its HW-enable bit, byte 74 included. Neither the maps nor fcp-server expose them, so today an
+     output 3-10 under the knob does not follow the front-panel Mute/Dim.
+   - **★ DECIDED (operator, Dec 15 2026): option A, the continuous mirror**, matching Focusrite Control
+     on the Claretts. The flash save stays one debounced save per gesture (the driver's persist
+     debounce after fcp-server's writes), fewer than Focusrite Control's throttled saves with the same
+     end state. The step-4 work adds the Mute/Dim enables: an `hw-gain` switch in fcp-server also sets
+     or clears that output's `enable-hardware-mute`/`-dim` bits (the map to carry their offsets/bits),
+     as Focusrite Control does; the driver's probe-time write for outputs 1-2 goes with step 5. The
+     Red is unaffected (no `monitorVolume` in its map).
 5. **Shrink the driver's table to family defaults** and drop `slug`, `tb_gen`, `id_model` and the
    per-model geometry. Keep the device-reported layout, a family default for a unit that does not
    answer, and the cross-check warnings only where they protect streaming. Then remove the
