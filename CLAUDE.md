@@ -1743,8 +1743,9 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
   periods per poll, and `CLARETT_TX_GUARD_FRAMES` (then 64; 16 since Oct 16 2026) was *four periods* wide
   there — so the TX guard, not the period, would have set playback latency anyway. Cadence sweep at 48 kHz (1/4/16/64 = 16/64/256/1024
   frames) is in `CLARETT_CTR_OVERRUN`'s comment in `clarett.h`.
-- **★★ `0x100` IS A SUMMARY REGISTER, ONE BIT PER CAUSE BLOCK — AND BITS 4/5 ARE NOT STREAM ERRORS
-  (Nov 13 2026).** Derived by histogramming every `0x100` read in every capture here (**~150k reads,
+- **★★ `0x100` IS A SUMMARY REGISTER, ONE BIT PER CAUSE BLOCK — AND BITS 4/5 ARE NOT OVERRUN ERRORS
+  (Nov 13 2026; both identified since, see the ANSWERED update below).**
+  Derived by histogramming every `0x100` read in every capture here (**~150k reads,
   all five models**, boot/streaming/MIDI/preamp/mute): only **five distinct values** ever appear.
   **bit31 = `0x300`** (agrees with `0x300`'s own bit31 in **45905 of 45910** vendor sweeps; all 5
   exceptions are the event landing between the two reads, none in the impossible direction);

@@ -477,6 +477,10 @@ What the §6 observations got right and wrong, for the record:
 
 ## Addendum (Nov 13 2026): `0x100` is a SUMMARY register, bit per cause block — and bits 4/5 are not overrun errors
 
+**UPDATE (Dec 15 2026): bits 4 and 5 are now identified** — bit 4 the playback engine running dry
+(Nov 17, `clarett-data-plane.md` §18), bit 5 the capture engine failing (§22). Both appear only with
+`0x108` lowered below the vendor's `0x10`, which answers the open question at the end of this addendum.
+
 §8's table calls `0x100` an interrupt cause register like the others. It is not: it is a **summary**
 of the other four, and the §8 entry's "`0x100` = mailbox-done" is one bit of it. Derived by
 histogramming every `0x100` read in every capture here — **~150k reads over all five models**, boot,
@@ -532,7 +536,8 @@ these models do not have, or a FETCH-level error — the engine's own FIFO runni
 too slow, which is detectable, unlike stale bytes. The latter would fit "enabled but never seen" on
 a PCIe Gen1 x1 link whose worst case (8PreX, 28 in + 28 out, S32 at 192 kHz) is ~344 Mb/s against
 ~2 Gb/s, i.e. a starvation error on a bus that never starves. Provoking that needs the link throttled,
-which this rig cannot do.
+which this rig cannot do. **(Answered without throttling the link: lowering `0x108` drives the engine
+faster than the sample clock. See the update at the top of this addendum.)**
 
 **Side finding, and a real one: at the cadence floor the device flags FAR fewer overruns than it used
 to, because the period is now acked from the interrupt.** The record for the poll loop was ~0.6

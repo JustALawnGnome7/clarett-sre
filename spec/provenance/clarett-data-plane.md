@@ -1393,6 +1393,7 @@ every run.
 - **First sighting of `0x100` bit 4** (named above: the playback engine running dry), during the `0x108 = 0x2` run (`stream-cause: 0x100=0x00000010`).
   Bits 4/5 had never been seen in ~150k vendor reads; it appears when the event interval is shorter
   than the period the descriptors mark (descriptors there completing 8x faster than they fill). Meaning unknown.
+  **(Named above; bit 5 = the capture engine failing, provoked Dec 15 2026: §22.)**
 
 ## 19. A live ALSA position from `0x220`/`0x320` (Nov 18 2026) `[HW — Clarett 2Pre, Red 8Line]` `[DRIVER — snd-clarett e0a3732]`
 

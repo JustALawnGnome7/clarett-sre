@@ -1,6 +1,8 @@
 #!/bin/bash
-# What the 0x100 summary register shows, and whether its two enabled-but-never-
-# observed bits (4 and 5) are stream error indicators:
+# What the 0x100 summary register shows, and whether bits 4 and 5 are stream
+# error indicators (written when both were enabled but never observed; since
+# identified, by lowering 0x108: bit 4 = playback ran dry, bit 5 = capture
+# failed; see spec/provenance/clarett-data-plane.md §18 and §22):
 #   sudo bash cause_probe.sh <card> <bdf> [secs]
 # Vendor traces of all five models show only bits 0-3 (together, once per stream
 # stop), 28 (MIDI), 29 (mailbox) and 31 (the period event) -- but not one of

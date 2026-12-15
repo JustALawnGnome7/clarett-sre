@@ -79,7 +79,7 @@ returned by DMA into a host-allocated buffer.
 |-------------------|---------------------------------------------------------------|
 | `0x000`           | Capabilities                                                  |
 | `0x010` / `0x014` | Serial (low / high)                                           |
-| `0x100`           | Cause summary, one bit per block (31 `0x300`, 30 `0x200`, 29 `0x400`, 28 `0x500`); bits 0–3 the stream-stop class |
+| `0x100`           | Cause summary, one bit per block (31 `0x300`, 30 `0x200`, 29 `0x400`, 28 `0x500`); bits 0–3 the stream-stop class; 4 playback ran dry; 5 capture failed |
 | `0x104`           | IRQ enable (`0xf000003f`)                                     |
 | `0x200`/`0x300`/`0x400` | Cause blocks (playback ring, capture ring, mailbox phase + device events) — read-to-clear |
 | `0x408`           | Doorbell — write `1` = submit, `2` = acknowledge completion   |
@@ -502,7 +502,11 @@ Global data-plane registers:
 
 A period event raises MSI vector 0 (§2.1) and sets bit 31 of the block's cause word; it
 raises no bit in `0x400`. Bit 4 of `0x100` reports the playback engine running dry
-(its `B+0x18` level at zero).
+(its `B+0x18` level at zero). Bit 5 reports the capture engine failing: it raises an
+interrupt of its own and the capture block's `B+0x18` reads `0x1ff` (its reset value).
+An engine left running after bit 5 can take the PCIe link down; stop it (`0x110 = 0`).
+Neither bit occurs with `0x108` at the vendor's `0x10`; both have been seen only with
+the engine driven faster than the sample clock (`0x108` = `0x2`; bit 5 only at 96 kHz).
 
 **Cause word layout.** The ring's cause register at `B+0x00` is read-to-clear, and
 each read delivers a pending event exactly once:
