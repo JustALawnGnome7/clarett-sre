@@ -200,12 +200,46 @@ to stream and to attach a unit nobody has seen; userspace decides what the unit 
      **Test: the same knob capture on the Clarett 8Pre USB**, which has `strategy="red"` but the
      Thunderbolt 8Pre's single exclusive group and the same program. No gain writes while its knob
      turns -> `strategy` is the likely cause; gain writes -> it is not. A USB capture also shows the
-     read replies, so the knob's value and the stored gains are visible. No such capture exists yet.
-   - **Option A is under review pending that capture** (option C, from `scarlett2`, has also been
-     considered: show the knob's value on the HW outputs, write the gains only at the switch). If the
-     vendor mirrors on the Thunderbolt Claretts only, what is chosen here may also set the pattern
-     for the USB units should they move to the `fcp` driver. Leaning towards B with the fader greyed
-     while the output is under HW.
+     read replies, so the knob's value and the stored gains are visible.
+   - **Clarett 8Pre USB capture, Dec 17 2026: NO GAIN WRITES WHILE THE KNOB TURNS — the theory holds.**
+     Focusrite Control in the Windows VM, the unit passed through by USB, usbmon on the host, actions
+     time-marked (kept off-repo in the bench directory, not committed). The read replies show the
+     knob (16 bits @118) and the stored gains (16 bits @52/54 for outputs 1-2):
+     | action | Focusrite Control writes | stored gains 1-2 | save `DATA_CMD{6}` |
+     |---|---|---|---|
+     | outputs 1-2 SW -> HW | HW-enable bytes 102/103 = 1 + `DATA_CMD{3}`; no gain write | -20 | ~2.8 s later |
+     | knob -126 -> -28 dB, 1-2 under HW (91 events) | NONE | -20 throughout | none |
+     | outputs 1-2 HW -> SW, knob at ~-28 | 102/103 = 0 only; no gain write | -20 (8 dB jump) | ~2.2 s later |
+     | knob -127 -> 0 dB, 1-4 under HW (243 events) | NONE | unchanged | none |
+     So on the 8Pre USB Focusrite Control neither mirrors nor writes at HW -> SW, and accepts the
+     jump: what RedNet Control does on the Red. Two units with `strategy="red"` agree, the one
+     without it mirrors; still three captures, not a proof. One unexplained write: during unmarked
+     monitor-setting changes (None / 1-2 / 1-4), one 1-2 -> 1-4 change wrote outputs 1-2's gains as
+     -127 (the knob's value at the time) just before setting 3-4's HW-enable bytes; the same change
+     made again from None wrote nothing. Focusrite Control's fader display was not observed.
+   - **Operator's requirement (Dec 17 2026): under HW control the GUI fader is greyed out (the user
+     cannot set it) and follows the knob's position.** Option B is out (its fader does not follow).
+   - **★ DECIDED (operator, Dec 17 2026; replaces the Dec 15 decision): the follow moves out of the
+     driver into fcp-server, chosen per device from the descriptor's `strategy`.**
+     - fcp-server's notification handler (`device_handle_notification()`) already takes the event
+       word, re-reads the region the matching controls cover and compares each with its cached value.
+       New: when the knob's value has changed, for each output that is under HW control, and only on a
+       device whose map says so, write the knob's value into that output's gain. Its own writes do not
+       loop: the knob has not changed when they come back.
+     - The map carries the choice (e.g. `"hw-gain-follow": true`), set by `gen_fcp_maps.py` from
+       `strategy`: no `strategy` (the four Thunderbolt Claretts) -> written; `red` (USB Claretts,
+       Reds) -> not written.
+     - Also written when an output's `hw-gain` switch goes on, so the fader shows the knob at once.
+     - Where nothing is written, fcp-server REPORTS the knob's value as the gain of an output under
+       HW control, without writing it, so the greyed fader still follows the knob.
+     - The GUI greys an output's fader while it is under HW control.
+     - Saves: fcp-server's writes go through the hwdep, so the driver's 2 s persist debounce gives one
+       flash save per gesture.
+     - The driver's `hw_gain_follow` is removed in its next release; test the fcp-server side on a
+       scratch driver without it. The Mute/Dim enables (bytes 72-74) still follow the `hw-gain`
+       switch, as decided Dec 15.
+     - At HW -> SW on a `red` device the stored gain is left alone, as Focusrite Control and RedNet
+       Control do: the level jumps to it (operator, Dec 17 2026).
 5. **Shrink the driver's table to family defaults** and drop `slug`, `tb_gen`, `id_model` and the
    per-model geometry. Keep the device-reported layout, a family default for a unit that does not
    answer, and the cross-check warnings only where they protect streaming. Then remove the
