@@ -117,7 +117,7 @@ to stream and to attach a unit nobody has seen; userspace decides what the unit 
      switched back to software and to the knob again:
      | action | RedNet Control writes | `DATA_CMD{5}` |
      |---|---|---|
-     | knob turned (36 s; taken to be the stretch with no writes) | NONE: only re-read bursts of the output region (`GET_DATA 0x18, 0xfc`), the knob-group block (`0x70, 0x12`) and the three router bands | none |
+     | knob turned (re-checked Dec 17, below) | NONE: only re-read bursts of the output region (`GET_DATA 0x18, 0xfc`), the knob-group block (`0x70, 0x12`) and the three router bands | none |
      | SW -> HW (three times) | each output's 16-bit gain set to the group level (e.g. −112), its HW-enable byte (`0x60`-`0x67`, one per output) = 1, the group level @`0x70` with `DATA_CMD{6}`, then the 8 KB app-storage write-back | 2.1-2.8 s later |
      | HW -> SW (twice) | the HW-enable bytes = 0 only; NO gain write | ~2.5 s later |
      So RedNet Control never mirrors the knob into the software gains (the knob alone causes no write
@@ -139,7 +139,7 @@ to stream and to attach a unit nobody has seen; userspace decides what the unit 
      | action | Focusrite Control writes | `DATA_CMD{5}` |
      |---|---|---|
      | Focusrite Control connects | gains 32/33 = `0x7f` (the knob's value), HW-enable 52 = `0x03` + `DATA_CMD{3}`, the three Meter Source tables @136/146/156 (no @184 write, no `DATA_CMD{8}`), then the 8 KB app-storage write-back | — |
-     | knob turned, outputs under HW | EVERY knob step (~25/s) written into the gain of every HW-controlled output (`SET_DATA` + `DATA_CMD{1}` per byte, the value = the knob byte), each step followed by the 8 KB app-storage write-back | every 3-8 s while it goes on (one landed mid-sweep): a throttle, not a debounce |
+     | knob turned, outputs under HW | the knob written into the gain of every HW-controlled output as it turns (up to ~23/s, not every step: see the Dec 17 re-check; `SET_DATA` + `DATA_CMD{1}` per byte), each step followed by the 8 KB app-storage write-back | every 3-8 s while it goes on (one landed mid-sweep): a throttle, not a debounce |
      | SW -> HW (pairs 3-4 .. 9-10, then 1-2 again) | that pair's HW-enable byte (56/60/64/68) = `0x03` + `DATA_CMD{3}`, and the output's Mute and Dim enable bits (bytes 72-74) set, each + `DATA_CMD{3}` | as above |
      | HW -> SW (all at once) | HW-enable bytes and bytes 72-74 = 0, each + `DATA_CMD{3}`; NO gain write | ~3 s later |
      | knob turned, outputs under SW | NONE: only re-reads of the monitor region (`GET_DATA 0x18, 0x5c`, 30-50/s) | none |
@@ -161,6 +161,51 @@ to stream and to attach a unit nobody has seen; userspace decides what the unit 
      or clears that output's `enable-hardware-mute`/`-dim` bits (the map to carry their offsets/bits),
      as Focusrite Control does; the driver's probe-time write for outputs 1-2 goes with step 5. The
      Red is unaffected (no `monitorVolume` in its map).
+   - **Both captures re-checked against the units' own events, Dec 17 2026.**
+     - *8PreX:* 207 writes to output 1's gain; in 204 a knob event (`0x400000`) came < 100 ms before
+       (median 8 ms). Not every step is written: about twice as many events as writes during the
+       sweeps, and after outputs 1-2 went back to HW ~200 events gave 10 writes (knob at its limit, or
+       Focusrite Control skipping steps: unknown). The trace cannot show the knob byte itself (reads
+       arrive by DMA), so "gain = knob value" is inferred from the timing and the sweep.
+     - *Red 8Line:* no gain write follows any knob movement. RedNet Control put the monitor outputs,
+       headphones and Line Outputs 1-2 under HW on connecting, so they were HW from 1 s in:
+       | time | line outputs under HW | output events (`0x800000`) | gain writes |
+       |---|---|---|---|
+       | 35-61 s | 1-2 | 305 | 0 |
+       | 80-87 s | 1-4 | ~130 | 0 |
+       | 88-98 s | 1-8 | 214 | 0 |
+       | 108-131 s | 1-2 | 200 | 0 |
+       | 136-139 s | 1-8 | 70 | 0 |
+       | 145-146 s | none | 16 | 0 |
+       The event also covers the headphone levels, Mute and Dim. That the monitor knob itself moved is
+       shown for 88-98 s (group level -112 -> -61 dB) and 108-131 s (-61 -> -96 dB), from the levels
+       RedNet Control wrote at the next switch to HW.
+   - **★ THEORY (Dec 17 2026, from the vendor descriptors; unproven): the mirror is the vendor's handling
+     of the Thunderbolt Claretts only, selected by `strategy`.** The `<group>` in `<hardware-controls>`:
+     | | Thunderbolt Clarett | USB Clarett / Clarett+ | Red |
+     |---|---|---|---|
+     | `strategy` | ABSENT | `red` | `red` |
+     | knob groups | 1 | 1 | 3 (monitor/line, headphone 1, headphone 2) |
+     | `exclusive` | `true` | `true` | `false` |
+     | `knob="encoder"`, `min-gain`, `max-gain`, `snapshotable` | absent | absent | present |
+     | knob gain | 8 bits @112, command 2 | 16 bits @118, command 2 | 16 bits @112/116/120, command 6 |
+     | per-output enables | gain, dim and mute bits (72-74) | one 2-bit `enable-hardware-control` | one 2-bit `enable-hardware-control` |
+
+     The Scarlett 18i20 (all three generations) and 18i8 (3rd Gen) say `red` too: of the descriptors
+     with a `<hardware-controls>` section, the four Thunderbolt Claretts are the only ones without it.
+     Reading: no `strategy` = an older default that copies the knob into the gains; `red` = what
+     RedNet Control does on the 8Line. The separate dim/mute bits explain why Focusrite Control sets
+     them with the HW-enable bit on the 8PreX only. **Limits:** no descriptor defines these attributes;
+     two captures, made with two different programs; the Red differs in other attributes too.
+     **Test: the same knob capture on the Clarett 8Pre USB**, which has `strategy="red"` but the
+     Thunderbolt 8Pre's single exclusive group and the same program. No gain writes while its knob
+     turns -> `strategy` is the likely cause; gain writes -> it is not. A USB capture also shows the
+     read replies, so the knob's value and the stored gains are visible. No such capture exists yet.
+   - **Option A is under review pending that capture** (option C, from `scarlett2`, has also been
+     considered: show the knob's value on the HW outputs, write the gains only at the switch). If the
+     vendor mirrors on the Thunderbolt Claretts only, what is chosen here may also set the pattern
+     for the USB units should they move to the `fcp` driver. Leaning towards B with the fader greyed
+     while the output is under HW.
 5. **Shrink the driver's table to family defaults** and drop `slug`, `tb_gen`, `id_model` and the
    per-model geometry. Keep the device-reported layout, a family default for a unit that does not
    answer, and the cross-check warnings only where they protect streaming. Then remove the
