@@ -613,9 +613,10 @@ snd-clarett/                          GIT SUBMODULE -> github.com/JustALawnGnome
                                       history, the dated RE trail stays here). Out-of-tree module
                                       `snd-clarett` (hwdep transport + PCM + MIDI). Was `driver/`.
   clarett.h, clarett_main.c (PCI probe, removal, attach, IRQs), clarett_models.c (model table +
-  detection), clarett_engine.c (data-plane engine + stream servicer), clarett_follow.c (persist,
-  notify relay, knob follow), clarett_pm.c (system sleep), clarett_mailbox.c (FCP transport),
-  clarett_hwdep.c (the FCP hwdep ABI — the only control surface), clarett_pcm.c (capture +
+  detection), clarett_engine.c (data-plane engine + stream servicer), clarett_pm.c (system
+  sleep), clarett_mailbox.c (FCP transport), clarett_hwdep.c (the FCP hwdep ABI — the only
+  control surface — and the notify relay; the knob follow and the flash save are fcp-server's
+  since Dec 18 2026), clarett_pcm.c (capture +
   playback PCM, Clock Source), clarett_midi.c, Makefile, README.md, DEVELOPMENT.md
   dkms.conf                           THE version (PACKAGE_VERSION) — the Makefile parses it out and
                                       compiles it in as MODULE_VERSION. Bump it here and nowhere else.

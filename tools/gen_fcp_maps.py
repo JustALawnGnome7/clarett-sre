@@ -475,6 +475,25 @@ METER_SOURCE = {
                       OD([("name", "ADAT 2"),   ("value", 8)])],
 }
 
+# The meter bridge's channel tables per source value, @136/146/156 (single/double/quad speed),
+# 10 meters each; 255 = no channel [XML <hardware-meters>, checked against the driver's copy].
+METER_SOURCE_TABLES = {
+    "clarett-8prex": {
+        1: [[0, 1, 2, 3, 4, 5, 6, 7, 26, 27],
+            [0, 1, 2, 3, 4, 5, 6, 7, 18, 19],
+            [0, 1, 2, 3, 4, 5, 6, 7, 14, 15]],
+        2: [[8, 9, 255, 255, 255, 255, 255, 255, 26, 27],
+            [8, 9, 255, 255, 255, 255, 255, 255, 18, 19],
+            [8, 9, 255, 255, 255, 255, 255, 255, 14, 15]],
+        4: [[10, 11, 12, 13, 14, 15, 16, 17, 26, 27],
+            [10, 11, 12, 13, 255, 255, 255, 255, 18, 19],
+            [10, 11, 255, 255, 255, 255, 255, 255, 14, 15]],
+        8: [[18, 19, 20, 21, 22, 23, 24, 25, 26, 27],
+            [14, 15, 16, 17, 255, 255, 255, 255, 18, 19],
+            [12, 13, 255, 255, 255, 255, 255, 255, 14, 15]],
+    },
+}
+
 # <spdif-mode> [XML]: which physical connector S/PDIF uses. The XML models it as ONE control backed by
 # two 2-bit fields, both activate 4: <input> @132 (connector captured) and <output> @124 (connector
 # driven), and every Clarett descriptor -- USB, Clarett+ and Thunderbolt alike -- and the Red's describe
@@ -656,6 +675,14 @@ for slug, spec in MODELS.items():
             184, "uint8", nd=8, nc=0,
             note="front-panel meter-bridge source @ 184; commit activate 8; "
                  "enum Analogue=1/S/PDIF=2/ADAT 1=4/ADAT 2=8 [XML]")
+        # The device does not derive the meter bridge's channels from the selector: each source
+        # comes with three channel tables, one per sample-rate band, @136/146/156 [XML]. fcp-server
+        # writes the selected value's rows with it, under the same commit (the selector LED alone
+        # moves otherwise; hardware-observed when the driver did this).
+        members["meterSource"]["tables"] = OD([
+            ("offsets", [136, 146, 156]),
+            ("rows", OD((str(v), rows) for v, rows in METER_SOURCE_TABLES[slug].items())),
+        ])
 
     # <spdif-mode> [XML]: S/PDIF connector select, exposed as two independent enums (input @132,
     # output @124), both commit activate 4. Host-owned (nc=0): nothing changes them behind us. See the

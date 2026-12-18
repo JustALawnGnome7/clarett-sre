@@ -290,6 +290,35 @@ to stream and to attach a unit nobody has seen; userspace decides what the unit 
        the port). Retested: followed both ways.
      - *GUI (`8f929be` from its `clarett-8pre-usb` branch applied to `snd_clarett`, uncommitted):*
        on the 8PreX an output's fader greys on HW and is editable again on SW (operator).
+   - **The rest of step 4, Dec 18 2026 (uncommitted at the time of writing).**
+     - *Meter Source into fcp-server:* a device-map member's `"tables"` (`offsets`, `rows` per value)
+       are written with the value under its commit; the 8PreX's `meterSource` carries its three
+       per-band tables (checked against the descriptor: 4 sources x 3 bands identical to the
+       driver's copy). On the 8PreX: S/PDIF selected -> 184 = 2 and the S/PDIF rows, the panel's
+       indicator on S/PDIF and the bridge dark; back to Analogue -> its rows, the indicator on
+       Analogue and meter 1 following an input (operator).
+     - *Driver:* `hw_gain_follow` and its work item, the per-model output-gain tables, the Meter
+       Source follow and its tables, and the whole save path (the save worker, its debounce, the
+       flush at suspend/removal/shutdown) removed. The save after the probe-time Mute/Dim write
+       could never run (it waits for `ctl_ready`, set after that write), so nothing else used it.
+       The relay's worker moved into `clarett_hwdep.c`; `clarett_follow.c` is gone (operator).
+       No save at shutdown in fcp-server either (operator). The probe-time Mute/Dim write for
+       outputs 1-2 stays for step 5. checkpatch --strict clean (bar the stock MAINTAINERS note
+       for the deleted file). On the 8PreX (srcversion `354436AE414D1248F563AF3`): probe and
+       fcp-server clean, knob 34 notifications -> 68 writes into outputs 1-2 (fcp-server alone),
+       no save from them, Meter Source as above, a sysfs rebind clean.
+     - *Release notes (operator):* the release must call out that `fcp-server` has to be updated
+       with the driver: with an older one, changes are lost at the next power-off, faders of
+       HW outputs go stale, and the 8PreX's meter bridge no longer follows Meter Source. The
+       driver's README says so in its components section.
+     - *The probe-time Mute/Dim write for outputs 1-2, moved up from step 5 (operator, Dec 18
+       2026):* removed, with the code that only served it (the byte write and read-modify-write
+       helpers, `SET_DATA`/`DATA_CMD` wrappers, the shadow's known-byte bitmap, the re-seed on
+       resume); the config read at probe stays, for the firmware versions in the probe line. The
+       write ran on the Reds too, where bytes 72-73 are outputs 5-6's own mute/dim byte, not enable
+       bits. Test (8PreX, srcversion `60847C403D94F8C20FAFB74`): every output on SW, so fcp-server
+       had cleared 72-74; after the new driver's probe `fcp_cfg_read` read `00 00 00` (the old
+       driver would have set `03 0c`). Lines 1-2 back to HW: fcp-server set 72 = 3, 73 = 12.
 5. **Shrink the driver's table to family defaults** and drop `slug`, `tb_gen`, `id_model` and the
    per-model geometry. Keep the device-reported layout, a family default for a unit that does not
    answer, and the cross-check warnings only where they protect streaming. Then remove the
