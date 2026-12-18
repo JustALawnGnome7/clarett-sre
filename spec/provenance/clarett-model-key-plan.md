@@ -352,6 +352,15 @@ to stream and to attach a unit nobody has seen; userspace decides what the unit 
    - *Not done (operator, Dec 18 2026):* the GUI adopts settings saved under the old slug only
      while the driver publishes it, so a user going straight from 0.6.0 and an older GUI starts with
      fresh GUI settings. No model-ID-to-slug table is added to the GUI for it.
+   - **Clock Source, the driver's last mixer control: tested Dec 18 2026 whether it could move to
+     fcp-server.** The device reports its configured source (`0x006002` = `{u32 rate, u16 source,
+     u16 source}`), but the unit does not keep the source across a power cycle, saved or not
+     (opcode notes §17), so an owner must store it and re-apply it at every power-up: the driver
+     with alsactl does that today, and fcp-server has no store for host-held settings (alsactl
+     restores before it creates its controls). **Recommendation, not decided: keep it in the
+     driver**; optionally read the source back at probe, so a warm rebind shows what the unit runs.
+     The same session measured that the 8PreX follows an external clock and refuses one at another
+     rate (rate-aware plan, section 4).
 
 ## Open questions
 

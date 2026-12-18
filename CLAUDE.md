@@ -2204,6 +2204,19 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
     running through a re-clock; the loopback stays inside the device clock, so a glitch on an analogue or
     external signal during the change-over is not excluded. With PipeWire holding the Red RUNNING both
     ways, Sync followed both changes.
+  - **★ THE 8PreX FOLLOWS AN EXTERNAL CLOCK EXACTLY, AND REFUSES ONE AT ANOTHER RATE (Dec 18 2026,
+    rate-aware plan section 4, opcode notes §17).** Measured with a Clarett 8Pre USB as the source:
+    on ADAT1 and S/PDIF the 8PreX's stream moves ~12 ppm from its own crystal to the source's, and a
+    cross-unit ramp over S/PDIF ran 5 min with 0 slips (the Internal control slipped at the crystals'
+    12 ppm). ADAT at 44.1 kHz and S/PDIF at 96/44.1 kHz with the host at 48 kHz: Unlocked, the stream
+    stays at the host's rate (ADAT at 96 kHz locks at 48 kHz: S/MUX keeps the line rate). A lock lost
+    and regained mid-stream (coax pulled): the stream runs straight through. So no case runs the
+    stream at a rate the driver did not set. `0x006002` = `{u32 configured rate, u16 source, u16
+    source}`; `0x006005` is a coarse estimate on an external clock (48023 for 48000). **The unit
+    does not keep its clock source across a power cycle**, even saved and locked, so Clock Source
+    stays a driver control restored by alsactl (recommendation; moving it would need fcp-server to
+    store host-held settings). Trap: the 8Pre USB offers 96 kHz only at <= 16 channels, and
+    `aplay -q` silently gives 48 kHz otherwise.
   - **`clock_source` is PER-CARD** (`module_param_array`, indexed by ALSA card number, runtime-writable,
     default Internal everywhere). A two-Clarett ADAT rig needs one master and one slave, so a scalar
     parameter would have slaved both. It is **not a config-space byte** — `<clocking>` has

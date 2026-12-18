@@ -202,6 +202,47 @@ the control was verified once at the start of a campaign and had stopped holding
 
 ---
 
+## 4. Following an external clock, and a source at another rate (Dec 18 2026) `[HW]`
+
+Until now the 8PreX's external sources were verified by Sync Status alone (ADAT 1, ADAT 2, Word
+Clock above). Measured on the laptop with a Clarett 8Pre USB as the source (its ADAT output to
+ADAT 1, its coaxial S/PDIF output to the 8PreX's S/PDIF input set to RCA). Scripts in
+`tools/bench/`: `clockrate.c` (a capture device's sample clock in ppm against the host:
+position against ALSA's timestamp, least squares; +/-0.1 ppm on the 8PreX over 30 s, ~1-2 ppm
+on a USB card, whose position moves in transfer steps), `clock_follow.sh`, `clock_mismatch.sh`,
+`cross_ramp.sh`.
+
+- **It follows, exactly.** On Internal the 8PreX ran at its own crystal, -9.5 to -9.8 ppm
+  against the host; on ADAT1 it moved ~12 ppm to the 8Pre USB's rate (within 0.4-1.2 ppm, inside
+  the USB card's measurement error), and back on Internal each time (3 legs). On S/PDIF at
+  48 kHz: +2.70 against the source's +2.19. **To the sample (`cross_ramp.sh`):** a ramp out of the
+  8Pre USB's S/PDIF, checked on the 8PreX's capture channel 9 for 5 minutes, arrived 14,400,000
+  of 14,400,000, 0 slips (any clock difference below 0.07 ppm); the control leg on Internal
+  slipped 35 times in 60 s (0.58/s, the 12 ppm between the crystals). Each run also showed an
+  extra zero frame every 1-3 minutes with no ramp value lost: inserted by the 8Pre USB's playback
+  (a whole frame, so the source sent it), not a slip.
+- **A source at another rate is refused, and the stream keeps the host's rate.** The host
+  streamed the 8PreX at 48 kHz: ADAT at 44.1 kHz, S/PDIF at 96 kHz (the source confirmed
+  `Momentary freq = 96000`) and S/PDIF at 44.1 kHz all read **Unlocked**, the sync word 0, and
+  the stream ran at the 8PreX's own crystal. ADAT at 96 kHz read Locked and followed at 48 kHz:
+  S/MUX keeps the optical line at a 48 kHz frame rate, so that is a correct lock (the channels
+  then carry the 96 kHz audio split in pairs). **No case ran the stream at a rate the driver did
+  not set**, so the driver does not need to re-read the rate on a sync notification.
+- **A lock lost and regained mid-stream (coax pulled for ~19 s):** Sync went Unlocked and back;
+  the stream ran straight through (94 periods every 2 s window throughout, nominal gaps, no late
+  period, overrun, fault or reset); the ramp lost exactly the unplugged ~19.6 s and nothing
+  around it (0 slips).
+- **`0x100` during all of it** (stream summaries forced on): bit 31 in every stream, plus bit 29
+  in the one with the coax pull (the sync notifications); never a stop-class bit (0-3) outside a
+  stop.
+- **Traps that faked results:** the 8Pre USB offers 96 kHz only at 16 channels or fewer; at 20,
+  `aplay -q` silently gave 48 kHz (`/proc/asound/cardN/stream0` shows the real frequency), and
+  a "96 kHz" source Locked for that reason. A USB unit keeps its last rate until a stream changes
+  it, so a source must be brought to the test rate before the lock is judged. The bench scripts'
+  PipeWire card name replaced the dot in the PCI address too (`…07_00_0`), so their profile switch
+  silently failed (fixed).
+- Not covered: ADAT 2 and Word Clock following (Sync Status only), other models.
+
 ## Also open, unrelated to rate
 
 - **EliteBook 640 G11 retest** when it arrives — the ~42 ms Thunderbolt SMI freeze, plus whether the

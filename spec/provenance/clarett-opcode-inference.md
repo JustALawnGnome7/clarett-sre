@@ -892,3 +892,31 @@ separately.
   Windows audio service stopped and the clock Internal (not found; the script asks for the rate
   explicitly); PortAudio's device index changes with the hardware attached; RTL Utility's "couldn't
   detect test signal" (-89.9 dB) was Focusrite Control's monitor output not sourced from Playback 1.
+
+## 17. Addendum (Dec 18 2026): the configured clock source is readable; the running rate is an estimate `[HW]`
+
+Clarett 8PreX, laptop, snd-clarett on the step-5 build; `tools/bench/clock_report.sh` (read-only:
+only the sync category's queries the vendor sends, each asked for 64 bytes with the driver's FCPr
+trace on for the true reply size; the source changed through the driver's Clock Source control).
+
+- **`0x006002` answers 8 bytes, `{u32 configured rate, u16 source, u16 source}`**: the driver had
+  read only the first word. The source is the `SET_CLOCK` value, for every item: Internal 24,
+  S/PDIF 3, ADAT1 0, ADAT2 1, Word Clock 2. The two halves were equal in every state, an unlocked
+  external source included; what distinguishes them is unknown. The rate word follows the last
+  `SET_CLOCK` (192000, 96000, 48000 across streams).
+- **True reply sizes:** `0x006000` 20 bytes (the clock list), `0x006001` 24 (the six rates),
+  `0x006002` 8, `0x006004` 4, `0x006005` 4.
+- **`0x006005` (the running rate) is the device's own estimate on an external clock:** 48023 Hz
+  while locked to ADAT or S/PDIF at 48 kHz, where the true rate was within a few ppm of 48000
+  (measured, `clockrate`); exactly 48000 on Internal, and 48000 with an external source it refused.
+  Round it to a standard rate before using it.
+- **The source is not kept across a power cycle** (`tools/bench/clock_persist.sh`): set to ADAT2
+  (unlocked) or ADAT1 (locked to a real clock), with and without a save to flash (`DATA_CMD{5}`),
+  the unit always came back on Internal. The clean run set ADAT1 with `SET_CLOCK` directly (so
+  neither the driver's control nor alsactl's saved state held it, and the restore at power-up was a
+  no-op) and confirmed lock first. One run is void: alsactl's daemon had saved ADAT1 22 s before
+  the power-up, and its restore re-sent it.
+
+So a userspace owner of Clock Source could read the source back, but would have to store it and
+re-apply it at every power-up itself, as alsactl does for the driver's control today. See the
+rate-aware plan's section 4 for what the clock does with that source.

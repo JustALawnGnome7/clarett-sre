@@ -18,7 +18,7 @@ out=$dir/cat7_${id}.log
 dd=/sys/kernel/debug/dynamic_debug/control
 user=${SUDO_USER:-$USER}
 pa() { sudo -u "$user" XDG_RUNTIME_DIR=/run/user/$(id -u "$user") pactl "$@"; }
-pcard=alsa_card.pci-${bdf//[:.]/_}
+pcard=alsa_card.pci-${bdf//:/_}
 prof=$(pa list cards 2>/dev/null | awk -v n="Name: $pcard" '$0 ~ n {f=1} f && /Active Profile:/ {print $3; exit}')
 
 pa set-card-profile "$pcard" off 2>/dev/null
