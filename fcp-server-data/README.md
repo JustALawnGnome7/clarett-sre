@@ -161,8 +161,10 @@ Writing a group gain from software is per the descriptor and not yet hardware-ve
 
 Line Outputs 1-8 (outputs 7-14) have real per-output gains and a SW/HW byte each (90+i), written 0/1
 exactly as FC does -- a plain `bool`, not the Clarett's `bool-bitmap` (whose bytes pack two outputs).
-**On HW the Red mirrors the monitor knob into their stored gain itself** (observed), so unlike the
-Clarett it needs no driver-side follow.
+~~**On HW the Red mirrors the monitor knob into their stored gain itself** (observed)~~ **It does
+not (Dec 18 2026):** a line output on HW plays at the Monitor group's level, but its stored gain is
+left alone (it came back from HW at its own -25 dB after the knob went to -112 and back). The map
+shows the knob on it under HW instead (`hw-follow`, below), as RedNet Control does.
 
 Two naming rules the GUI imposes: mix buses past Z are `Mix AA`…`Mix AF`, matching fcp-server's own
 mixer control names, and the two ADAT ports reach ALSA as one flat `ADAT 1`-`16` run (the devmap
@@ -267,6 +269,24 @@ the Pre model of each pair having preamps on inputs 1-4 / 1-8 where the Line mod
   Thunderbolt 2 units, the Line models Thunderbolt 3, and the endpoint's immediate upstream bridge
   is always the unit's own controller. Before that, a Pre unit would have registered as its Line
   twin and loaded these maps' Line counterparts.
+
+## The knob follow and the flash save (Dec 18 2026)
+
+Three keys that only our fork's fcp-server reads (detail and test results:
+`spec/provenance/clarett-model-key-plan.md`, step 4):
+
+- **`hw-follow`** on an output's `level`: `{switch, source, write}`. While the output's SW/HW
+  `switch` is set, the fader shows `source` (the knob) and a write to it is put back. With
+  `write`, fcp-server also writes the knob into the output's own gain as it moves and when the
+  output switches to HW, so returning to SW does not jump. `write` follows the descriptor's
+  knob strategy: true on the four Thunderbolt Claretts (what Focusrite Control does there), false
+  on the Reds and the 8Pre USB (`red`: the vendor writes nothing and the output returns to its
+  own gain).
+- **`mirror`** on the Thunderbolt Claretts' `hw-gain`: the output's front-panel Mute and Dim
+  enables (output n: bits n and 10 + n from byte 72, per the descriptors) are set and cleared
+  with its SW/HW switch, as Focusrite Control does.
+- **`flash-save-command`** at the top of the ALSA map (5, or 6 on the 8Pre USB): fcp-server
+  saves the settings 2 s after a client's last write, never for its own follow writes.
 
 ## What the maps deliberately don't cover
 

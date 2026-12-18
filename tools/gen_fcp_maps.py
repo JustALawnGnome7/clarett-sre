@@ -580,6 +580,17 @@ NOTIFY_RED_INPUT_OTHER = 0x00400000
 NOTIFY_RED_OUTPUT      = 0x00800000
 NOTIFY_RED_GLOBAL      = 0x01000000
 
+# "hw-follow" on an output's level (fcp-server): while the output's hw-gain switch is set the
+# control shows the knob (source) and refuses writes. "write" is the descriptor's hardware-controls
+# strategy: absent (the Thunderbolt Claretts) = fcp-server also writes the knob into the output's
+# gain whenever the knob moves and when the output switches to HW; "red" (USB Claretts, Reds) = it
+# writes nothing, and at HW -> SW the output returns to its stored gain, as the vendor's programs do.
+def HW_FOLLOW_WRITE(src):
+    return OD([("switch", "hw-gain"), ("source", src), ("write", True)])
+
+def HW_FOLLOW_SHOW(src):
+    return OD([("switch", "hw-gain"), ("source", src), ("write", False)])
+
 def member(offset, typ, shape=None, nd=0, nc=NOTIFY_CLARETT, note=None):
     m = OD(offset=offset, type=typ)
     if shape is not None:
@@ -626,6 +637,16 @@ for slug, spec in MODELS.items():
                                                 note=f"enable-hardware-gain bits for outputs "
                                                      f"{2*pair+1}/{2*pair+2} @ {52 + 4*pair}, "
                                                      f"bit 0/1; commit activate 3")
+    # enable-hardware-mute / -dim [XML, all four models]: whether the front-panel Mute and Dim act
+    # on an output. Output n's mute enable is bit n counted from byte 72, its dim enable bit 10 + n,
+    # command 3. Focusrite Control sets and clears both with the output's HW-enable bit (8PreX
+    # capture); fcp-server does the same through the hw-gain control's "mirror". One member per
+    # byte, as for hwGainEnable.
+    for b in range((10 + nout - 1) // 8 + 1):
+        members[f"hwMuteDimEnable{b}"] = member(72 + b, "uint8", nd=3, nc=0,
+                                                note=f"enable-hardware-mute/-dim bits @ {72 + b}; "
+                                                     f"output n: mute bit n, dim bit 10 + n from "
+                                                     f"byte 72; commit activate 3")
 
     # <meter-source> [XML]: front-panel meter-bridge bank selector (8PreX only). Value written to
     # offset 184, committed with DATA_CMD activate 8. Host-owned (nc=0): no front-panel control
@@ -667,6 +688,10 @@ for slug, spec in MODELS.items():
             # named "Line 1, Line 2, Line 5, Line 6".
             ("level",   OD(index=out_index(n), member="outputVolume")),
             ("hw-gain", OD(index=n % 2, member=f"hwGainEnable{n // 2}")),
+            # Not ALSA controls: written with hw-gain (its "mirror" in the ALSA map).
+            ("hw-mute-enable", OD(index=n % 8, member=f"hwMuteDimEnable{n // 8}")),
+            ("hw-dim-enable", OD(index=(10 + n) % 8,
+                                 member=f"hwMuteDimEnable{(10 + n) // 8}")),
         ])))
 
     # ---- routing / mixer tables, recovered from the model's own bring-up blob ----
@@ -848,16 +873,27 @@ for slug, spec in MODELS.items():
         ("level", OD([("name", "Line %d Playback Volume"), ("type", "int"),
                       ("min", -127), ("max", 0),
                       ("db-min", -127), ("db-max", 0),
-                      ("invert", True)])),
+                      ("invert", True),
+                      # Under HW the fader shows the knob, and fcp-server writes the knob into the
+                      # gain as it turns and when the output switches to HW: what Focusrite Control
+                      # does on the Thunderbolt Claretts, whose descriptors carry no hardware-controls
+                      # "strategy" (the USB Claretts and the Reds say "red" and do not write).
+                      ("hw-follow", HW_FOLLOW_WRITE("monitorVolume"))])),
         # SW/HW. A boolean carrying scarlett2's control name, which ends in "Enum" because on the
         # USB models it is one; alsa-scarlett-gui keys its SW/HW button on that exact substring and
         # renders it as a two-state toggle either way, so matching the name is what makes the
         # control appear. Value 1 = HW = the monitor knob drives the output, which is the bit's own
         # sense, so no inversion.
         ("hw-gain", OD([("name", "Line Out %d Volume Control Playback Enum"),
-                        ("type", "bool-bitmap")])),
+                        ("type", "bool-bitmap"),
+                        # The output's front-panel Mute and Dim enables follow its SW/HW setting.
+                        ("mirror", ["hw-mute-enable", "hw-dim-enable"])])),
     ])
     alsamap["output-link"] = []
+    # The DATA_CMD that stores the settings in flash (the descriptor's app-space save command, 5 on
+    # the Thunderbolt Claretts). fcp-server sends it 2 s after the last change a client makes, as the vendor's programs
+    # save 2-3 s after a user's change; its own writes (the knob follow) are not saved.
+    alsamap["flash-save-command"] = 5
     # Mixer ceiling. Coefficients are linear with unity 0x2000, and FC's fader tops out at +6 dB =
     # 0x3fd9 (trace-confirmed, control-plane §6), where the Scarlett 4th gen that fcp-server's default
     # was written for goes to +12 dB. "mixer-max-db" is our fcp-server patch (mix.c); without it the
@@ -1721,8 +1757,11 @@ def build_red(slug):
     ])
     # Signed dB in the device, so unlike the Clarett there is nothing to invert.
     a["output-controls"] = OD([
+        # A line output under HW follows the Monitor knob group (its gain tracks group 0,
+        # measured). strategy "red": shown, never written.
         ("level",   OD([("name", "Line %d Playback Volume"), ("type", "int"),
-                        ("min", -112), ("max", 0), ("db-min", -112), ("db-max", 0)])),
+                        ("min", -112), ("max", 0), ("db-min", -112), ("db-max", 0),
+                        ("hw-follow", HW_FOLLOW_SHOW("grpGain0"))])),
         ("mute",    OD([("name", "Line %d Mute Playback Switch"), ("type", "bool-bitmap")])),
         ("dim",     OD([("name", "Line %d Dim Playback Switch"), ("type", "bool-bitmap")])),
         # A plain bool, NOT bool-bitmap: each output has its OWN byte (90+i), so the index must
@@ -1733,6 +1772,10 @@ def build_red(slug):
                         ("type", "bool")])),
     ])
     a["output-link"] = []
+    # The DATA_CMD that stores the settings in flash (the descriptor's app-space save command, 5 on
+    # the Reds). fcp-server sends it 2 s after the last change a client makes, as the vendor's programs
+    # save 2-3 s after a user's change; its own writes (the knob follow) are not saved.
+    a["flash-save-command"] = 5
     # Same control names as the Clarett maps (scarlett2's), so alsa-scarlett-gui draws the same
     # widgets: the Mute/Dim buttons, the Meter Source drop-down
     # and the S/PDIF connector selectors in Device Settings.
@@ -1935,9 +1978,9 @@ def build_clarett_usb_8pre():
     ])
     # An output set to HW is driven by the front-panel knob inside the device, which never copies the
     # knob into that output's own volume/mute. "hw-follow" (fcp-server) shows the knob's volume and
-    # the master mute on those outputs instead, refuses writes there, and copies them into the
-    # output's own settings when it switches between SW and HW -- what scarlett2 does for this model.
-    follow = lambda src: OD([("switch", "hw-gain"), ("source", src)])
+    # the master mute on those outputs instead and refuses writes there.
+    # strategy "red" [XML]: shown, never written; at HW -> SW the output returns to its own setting.
+    follow = HW_FOLLOW_SHOW
     a["output-controls"] = OD([
         ("level", OD([("name", "Line %02d Playback Volume"), ("type", "int"), ("min", -127), ("max", 0),
                       ("db-min", -127), ("db-max", 0), ("hw-follow", follow("masterVolume"))])),
@@ -1946,6 +1989,10 @@ def build_clarett_usb_8pre():
         ("hw-gain", OD(name="Line Out %02d Volume Control Playback Enum", type="enum", values=["SW", "HW"])),
     ])
     a["output-link"] = []
+    # The DATA_CMD that stores the settings in flash (the descriptor's app-space save command, 6 on
+    # the USB Claretts). fcp-server sends it 2 s after the last change a client makes, as the vendor's programs
+    # save 2-3 s after a user's change; its own writes (the knob follow) are not saved.
+    a["flash-save-command"] = 6
     a["global-controls"] = OD([
         ("versionStageRelease", OD([("name", "Firmware Version"), ("interface", "card"),
                                     ("access", "readonly"), ("type", "int")])),
