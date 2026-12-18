@@ -780,8 +780,8 @@ for slug, spec in MODELS.items():
                        "DEVMAP_READ (0x80000d), so it cannot describe itself: this file is its description, "
                        "loaded from DATADIR by fcp_devmap_read_from_file(). Paired with "
                        f"fcp-alsa-map-{slug}.json, which carries the presentation layer. Keyed on the model "
-                       "slug the driver publishes in the card's components string (\"Clarett:<slug>\") "
-                       "rather than a USB product id, because "
+                       "ID the driver publishes in the card's components string (\"FCP<family>:<model>\", "
+                       "through fcp-models.json) rather than a USB product id, because "
                        "every model in the line shares PCI id 1cb5:0002.")
     devmap["_schema"] = ("structs.<STRUCT>.members.<name> = { offset:int, type:string, notify-device:int, "
                          "notify-client:int, array-shape?:[int] }. device-specification.physical-{inputs,"
@@ -1615,8 +1615,9 @@ def build_red(slug):
     devmap = OD()
     devmap["_note"] = (f"Device map for the Focusrite {spec['name']} (Thunderbolt). Like the Clarett models "
                        "it does not answer DEVMAP_READ (0x80000d), so this file is its description, loaded "
-                       "from DATADIR by fcp_devmap_read_from_file() and keyed on the model slug the "
-                       "driver publishes in the card's components string (\"Clarett:<slug>\") -- every "
+                       "from DATADIR by fcp_devmap_read_from_file() and keyed on the model ID the "
+                       "driver publishes in the card's components string (\"FCP<family>:<model>\", "
+                       "through fcp-models.json) -- every "
                        f"model in both lines shares PCI id 1cb5:0002. Paired with fcp-alsa-map-{slug}.json.")
     devmap["_schema"] = ("structs.<STRUCT>.members.<name> = { offset:int, type:string, notify-device:int, "
                          "notify-client:int, array-shape?:[int] }. device-specification.physical-{inputs,"
@@ -2044,8 +2045,8 @@ build_clarett_usb_8pre()
 # The model table fcp-server keys the Thunderbolt maps on: the unit's own MODEL_ID answer
 # (0x800005 {family, model}), which snd-clarett publishes as the card component
 # "FCP<family>:<model>", -> the stem of that model's map files. Only IDs read from a unit go
-# here; a model not listed (the Red 16Line, 4Pre and 8Pre have never been read) falls back to the
-# driver's "Clarett:<slug>" component. The stems are the slugs, so map and GUI config names stay.
+# here; a model not listed (the Red 16Line, 4Pre and 8Pre have never been read) gets no mixer, and
+# fcp-server says so. The stems are the old slugs, so map and GUI config names stay.
 FCP_MODEL_IDS = OD([
     ("0001:0001", "clarett-8pre"),
     ("0001:0002", "clarett-8prex"),
@@ -2062,7 +2063,8 @@ with open(f"{OUTDIR}/fcp-models.json", "w") as f:
                   "a Clarett/Red Thunderbolt unit reports, published by snd-clarett as the card "
                   "component FCP<family>:<model> (hex), to the stem of its map files "
                   "(fcp-devmap-<stem>.json, fcp-alsa-map-<stem>.json). A unit whose ID is not "
-                  "listed is keyed on the driver's Clarett:<slug> component instead."),
+                  "listed gets no mixer (an older driver's Clarett:<slug> component is the "
+                  "fallback)."),
         ("models", FCP_MODEL_IDS),
     ]), f, indent=2)
     f.write("\n")
@@ -2074,6 +2076,15 @@ if os.path.exists(_rules):
         r'ATTR\{fcp_family\}=="(\d+)", ATTR\{fcp_model\}=="(\d+)"', open(_rules).read())}
     assert _ids == set(FCP_MODEL_IDS), \
         f"79-clarett-naming.rules lists {sorted(_ids)}, FCP_MODEL_IDS {sorted(FCP_MODEL_IDS)}"
+# ... and so must the driver's name list (clarett_model_names[] in clarett_models.c), which names
+# the card, and so its ALSA card ID, from the same IDs.
+_names = os.path.join(ROOT, "snd-clarett", "clarett_models.c")
+if os.path.exists(_names):
+    _fam = {"CLARETT": 1, "RED": 2}
+    _ids = {f"{_fam[fam]:04x}:{int(mod):04x}" for fam, mod in re.findall(
+        r'\{ MODEL_ID_FAMILY_(CLARETT|RED),\s*(\d+), "', open(_names).read())}
+    assert _ids == set(FCP_MODEL_IDS), \
+        f"clarett_model_names[] lists {sorted(_ids)}, FCP_MODEL_IDS {sorted(FCP_MODEL_IDS)}"
 
 # Interface-simulation previews of the models not yet run on hardware: alsa-scarlett-gui renders
 # one with no device attached (alsa-scarlett-gui "fcp-server-data/sim/Red 8Pre.state"). Written

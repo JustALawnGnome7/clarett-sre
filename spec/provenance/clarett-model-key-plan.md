@@ -324,6 +324,34 @@ to stream and to attach a unit nobody has seen; userspace decides what the unit 
    answer, and the cross-check warnings only where they protect streaming. Then remove the
    `Clarett:` component, one release after steps 1-3 have shipped, so an older fcp-server or GUI on
    a newer driver is the only breakage window (document it in the release notes).
+   **WRITTEN AND TESTED Dec 18 2026 (uncommitted at the time of writing).** Operator's calls: card
+   names stay, from a names-only list keyed on the five `MODEL_ID`s read (so ALSA card IDs such as
+   `C8PreX` do not change); the unseen Red 4Pre/8Pre/16Line get the Red family defaults (named
+   "Red", no maps) until their IDs are read; the `Clarett:` component goes in this release, which
+   already requires the new fcp-server.
+   - *Driver:* `struct clarett_model` became `struct clarett_family` (Clarett, Red, neither: the
+     notification word, the loopback move, the front-panel word, and fallbacks for MIDI and the
+     clock list); `c->name` from `clarett_model_names[]`. Gone: the eight model entries, their
+     geometry, S/MUX widths, loopback positions and clock lists, the Thunderbolt-generation twin
+     detection, geometry matching, the cross-check warnings, the slug component and
+     `/proc/asound/cardN/clarett`. Without a capture channel list the stream keeps the device's
+     order (no per-model fallback position). checkpatch clean.
+   - *The rate file, folded in:* fcp-server reads the configured rate itself (`0x006002`, new
+     `fcp_sync_rate()`) at startup and on each sync notification (bit 3), never on a timer. A
+     re-clock does raise bit 3: an old fcp-server comment saying "there is no notification for a
+     rate change" was wrong (8PreX: band 0 -> 1 -> 0 on 96 then 48 kHz captures).
+   - *fcp-server's map key:* the model ID decides; an older driver's slug is a fallback for an
+     unlisted ID; with neither it warns, naming the line to add to `fcp-models.json`. The
+     disagreement rule for the Red twins is gone. `gen_fcp_maps.py` checks the driver's name list
+     against `FCP_MODEL_IDS` (as it does the udev rules). TESTING-RED.md rewritten around reading
+     the `MODEL_ID` and adding it to `fcp-models.json` by hand.
+   - *Tested (8PreX, srcversion `BF8746D91B5526A2CDD7630`):* probe line, card ID `C8PreX`, name
+     and MIDI unchanged; components `FCP0001:0002` only; no `/proc/.../clarett`; fcp-server keyed
+     on the ID and loaded its map; Clock Source items from the device; `loopback_order.sh` 9/9
+     sample-exact at 48/96/192 kHz with the meter band following each rate.
+   - *Not done (operator, Dec 18 2026):* the GUI adopts settings saved under the old slug only
+     while the driver publishes it, so a user going straight from 0.6.0 and an older GUI starts with
+     fresh GUI settings. No model-ID-to-slug table is added to the GUI for it.
 
 ## Open questions
 
