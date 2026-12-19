@@ -1840,6 +1840,16 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
   has no offset and the round trip is lead + 32 + converters** (digital loopback 32 frames on every leg,
   Red 8Line, 8PreX, 8Pre). Moving playback OFF the event grid was tried first and failed the short-lead
   A/B (4208 gaps vs 8). Released in 0.5.0.
+- **`SNDRV_PCM_INFO_BATCH` DROPPED (Dec 18 2026, snd-clarett `1632d4a`).** It described the pre-0.4.2
+  period-granular position; `.pointer` now reads the live ring position. Its only effect was on
+  PipeWire: with it, PipeWire 1.6 refuses timer scheduling ("Disabling tsched mode since BATCH flag is
+  set") outside Pro Audio, where ACP disables tsched anyway. A/B on the 8PreX (laptop, BATCH
+  `BF8746D` vs no-BATCH `CD8E084`): live_cap 6/6, loopback 9/9, `SHORT=1 duplex_stress.sh` 0 failing,
+  `tx_guard_lead.sh` breaks 0 x12 on both; a loopback ramp played and recorded THROUGH PipeWire
+  (pw-cat/pw-record, PCM 7 -> ch 27) 10 min sample-exact in Pro Audio on both (period 256 / buffer 1024,
+  interrupts) and in Multichannel Duplex without the flag in timer mode (buffer 4096, capture headroom
+  32). The old comment's warning (a timer client underruns every period) no longer holds. TONE3000
+  never queries the flag (no `snd_pcm_hw_params_is_batch` in its binary). Script kept off-repo.
 - **★★ THE STREAM IS SERVICED FROM THE INTERRUPT; THE `clarett-svc` KTHREAD IS GONE (Nov 23 2026, snd-clarett
   `baf9a0f`, `afc26d3`, `1c7b060`; `spec/provenance/clarett-irq-servicing-plan.md`, data-plane §21).** The vec0
   hard handler is the one owner of `0x100` and every cause block (the vendor's sweep, so it also acks the
