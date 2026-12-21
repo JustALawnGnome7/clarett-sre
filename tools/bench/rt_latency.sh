@@ -28,10 +28,10 @@ RED=0
 [ -e /proc/asound/card$CARD/id ] || { echo "no card $CARD (cat /proc/asound/cards)"; exit 1; }
 ID=$(cat /proc/asound/card$CARD/id)
 case $ID in
-C2Pre)   CH=14 PB=4  REF=3 DST=13 EXP=13;;
-C4Pre)   CH=20 PB=8  REF=7 DST=19 EXP=19;;
-C8Pre)   CH=20 PB=20 REF=7 DST=19 EXP=19;;
-C8PreX)  CH=28 PB=28 REF=7 DST=27 EXP=27;;
+C2Pre)   CH=14 PB=4  REF=3 DST=05 EXP=5 ;;
+C4Pre)   CH=20 PB=8  REF=7 DST=11 EXP=11;;
+C8Pre)   CH=20 PB=20 REF=7 DST=11 EXP=11;;
+C8PreX)  CH=28 PB=28 REF=7 DST=11 EXP=11;;
 # the Red's ring is 2048 frames, so a 4-period buffer allows periods up to 512
 R8Line|R4Pre) CH=60 PB=64 REF=31 DST=31 EXP=31 RED=1 L0="48000:64 48000:256 96000:128 96000:512 192000:256 192000:512";;
 *) echo "unsupported card id $ID"; exit 1;;

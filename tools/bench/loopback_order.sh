@@ -16,16 +16,16 @@ PY="python3 -I $D/ramp_check.py"
 ID=$(cat /proc/asound/card$CARD/id)
 
 # CH/PB = capture/playback width; LEGS = router destination:expected ALSA capture channel (both
-# loopback destinations, then ADAT 1); DEAD96/DEAD192 = ALSA capture channels S/MUX leaves dead,
-# after the driver's loopback reorder.
+# loopback destinations, then ADAT 1); DEAD96/DEAD192 = ALSA capture channels S/MUX leaves dead
+# (the tail of the frame). Capture is named in stream order on every model.
 case $ID in
-C2Pre)  CH=14 PB=4  R0=3 LEGS="13:13 14:14 05:5"  DEAD96=9,10,11,12 DEAD192=7,8,9,10,11,12;;
+C2Pre)  CH=14 PB=4  R0=3 LEGS="05:5 06:6 07:7"  DEAD96=11,12,13,14 DEAD192=9,10,11,12,13,14;;
 C4Pre|C8Pre)
-	CH=20 PB=$([ $ID = C4Pre ] && echo 8 || echo 20) R0=7 LEGS="19:19 20:20 11:11"
-	DEAD96=15,16,17,18 DEAD192=13,14,15,16,17,18;;
-C8PreX) CH=28 PB=28 R0=7 LEGS="27:27 28:28 11:11"
-	DEAD96=19,20,21,22,23,24,25,26 DEAD192=15,16,17,18,19,20,21,22,23,24,25,26;;
-# The Red names capture in stream order (no reorder) and drops a tail per speed: capture 53-60 at
+	CH=20 PB=$([ $ID = C4Pre ] && echo 8 || echo 20) R0=7 LEGS="11:11 12:12 13:13"
+	DEAD96=17,18,19,20 DEAD192=15,16,17,18,19,20;;
+C8PreX) CH=28 PB=28 R0=7 LEGS="11:11 12:12 13:13"
+	DEAD96=21,22,23,24,25,26,27,28 DEAD192=17,18,19,20,21,22,23,24,25,26,27,28;;
+# The Red drops a tail per speed too: capture 53-60 at
 # double, 33-60 at quad (playback 63-64 and 37-64), so each rate gets legs that survive it.
 # LEGS96/LEGS192 override LEGS at that rate.
 R8Line|R4Pre)

@@ -20,10 +20,10 @@ PY="python3 -I $D/duplex_ramp.py"
 W=$(mktemp -d)
 for b in A B; do [ -f "${KO[$b]}" ] || { echo "no module ${KO[$b]}"; exit 1; }; done
 case $ID in
-C2Pre)        CH=14 PB=4  RAMP=3  DST=13 EXP=13;;
-C4Pre)        CH=20 PB=8  RAMP=7  DST=19 EXP=19;;
-C8Pre)        CH=20 PB=20 RAMP=7  DST=19 EXP=19;;
-C8PreX)       CH=28 PB=28 RAMP=7  DST=27 EXP=27;;
+C2Pre)        CH=14 PB=4  RAMP=3  DST=05 EXP=5 ;;
+C4Pre)        CH=20 PB=8  RAMP=7  DST=11 EXP=11;;
+C8Pre)        CH=20 PB=20 RAMP=7  DST=11 EXP=11;;
+C8PreX)       CH=28 PB=28 RAMP=7  DST=11 EXP=11;;
 R8Line|R4Pre) CH=60 PB=64 RAMP=31 DST=31 EXP=31;;
 *) echo "unknown card id $ID"; exit 1;;
 esac

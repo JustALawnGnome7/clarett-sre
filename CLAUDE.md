@@ -1673,8 +1673,23 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
     **Rig notes for that box:** an SSH login needs root for `/dev/snd`, and PipeWire holds BOTH PCM
     nodes, so the card must be taken with `pactl set-card-profile ... off` AS THE USER — a root
     shell cannot reach the user's PipeWire, so the bench scripts' own `pactl` calls silently no-op.
-- **★ FIXED Oct 9 2026 IN THE DRIVER — THE CLARETT CAPTURE STREAM PUT THE LOOPBACK PAIR MID-STREAM, TWO
-  CHANNELS AWAY FROM THE ROUTER'S NAMES.** The device sends capture in router-pin order, loopback pair
+- **★ CLARETT CAPTURE IS NAMED IN STREAM ORDER; THE DRIVER'S REORDER IS GONE (Dec 21 2026, snd-clarett
+  `cb65827`, fcp-support `ca4caf1`; operator's call, reversing the Oct 9 naming decision below).** PCM n =
+  capture pin `0x600 + n - 1` = ALSA capture channel n on every model, as on the Reds: the loopback pair is
+  PCM 11/12 on the 4Pre/8Pre/8PreX and PCM 05/06 on the 2Pre, and the old PCM 11-18 (11-26 on the 8PreX)
+  move up two. `clarett_rx_drain()` is a plain copy per fragment (+ the S/MUX blank, now simply the frame's
+  tail); `clarett_read_rx_layout()`/`clarett_find_loopback()`, `rx_loopback_at` and `loopback_last` are
+  removed (the driver no longer reads the `0x007003` channel list). Maps: only names changed (pins, meter
+  slots, per-rate pins identical). **Driver and maps move together**: the new driver with old maps
+  mislabels capture from the loopback pair on. The device's own channel names (`Input n`, `S/PDIF n`,
+  `Loop n`, `ADAT n` on a Clarett; `Input n` on the Red) were considered and not used: they name the
+  default feed, not the slot. Verified: `loopback_order.sh` 9/9 on the 8PreX (PCM 11/12/13 -> ch 11/12/13,
+  ch 21-28 / 17-28 dead at 96/192 kHz) and 9/9 on the 2Pre (PCM 05/06/07 -> ch 5/6/7, ch 11-14 / 9-14 dead),
+  `live_cap.sh` 6/6 on the 8PreX; 4Pre/8Pre not run (same layout as the 8PreX). Bench presets now route
+  the ramp to PCM 11 (2Pre PCM 05). Release note owed: Clarett capture channels moved. alsa-scarlett-gui
+  stereo links saved per pair now refer to other channels.
+- **(SUPERSEDED Dec 21 2026, see the entry above.) ★ FIXED Oct 9 2026 IN THE DRIVER — THE CLARETT CAPTURE
+  STREAM PUT THE LOOPBACK PAIR MID-STREAM, TWO CHANNELS AWAY FROM THE ROUTER'S NAMES.** The device sends capture in router-pin order, loopback pair
   after the fixed inputs and before ADAT (2Pre at position 4, 4Pre/8Pre/8PreX at 10) — so S/MUX only ever
   removes a tail and the loopback keeps one position at every rate (`rx_live_{mid,high}` add up exactly as
   fixed + 2 + surviving ADAT on all four). The router (and our maps) number that pair LAST (PCM 19-20 on

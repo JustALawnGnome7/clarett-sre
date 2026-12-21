@@ -216,8 +216,8 @@ RED_8LINE = dict(key='red8line', play=64, cap=60, header=RED_8LINE_HEADER, secti
 ])
 
 MODELS = {
-    'Clarett-8Pre': clarett_8pre('8Pre', 'clarett8pre', 20, 1, 'PCM 19-20', '0x613'),
-    'Clarett-8PreX': clarett_8pre('8PreX', 'clarett8prex', 28, 2, 'PCM 27-28', '0x61b'),
+    'Clarett-8Pre': clarett_8pre('8Pre', 'clarett8pre', 20, 1, 'PCM 11-12', '0x613'),
+    'Clarett-8PreX': clarett_8pre('8PreX', 'clarett8prex', 28, 2, 'PCM 11-12', '0x61b'),
     'Red-8Line': RED_8LINE,
 }
 

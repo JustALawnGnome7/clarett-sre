@@ -62,13 +62,11 @@ def name_destinations(dsts, slug=None):
     analogue = sorted(p for p in dsts if 0x400 <= p <= 0x409)
     # 8PreX-style: 0x408/0x409 are the monitor pair and the 0x400 block starts at Line Output 3.
     monitor_pair = 0x408 in dsts
-    # Capture pins: use the model's record/loopback layout (loopback pins named, records renumbered).
+    # Capture pins: named in stream order (capture_names).
     cap = capture_names(slug) if slug else {}
 
-    # Order capture (PCM) sinks by their DISPLAY number, not register pin: the loopback pins are
-    # numbered last (8PreX PCM 27/28, 2Pre PCM 13/14, ...) but sit mid-block by pin (0x60a/0x60b,
-    # between PCM 10 and 11), so a pin-order list drops them mid-column in the routing window. Sort by
-    # the PCM number so they land at the END of the PCM block; non-PCM destinations keep _dest_rank.
+    # Order capture (PCM) sinks by their display number (now the same as pin order, since capture is
+    # named in stream order); non-PCM destinations keep _dest_rank.
     def dest_key(pin):
         if 0x600 <= pin <= 0x61f and pin in cap:
             band, sub, _ = _dest_rank(pin)
@@ -133,35 +131,26 @@ def _dest_rank(pin):
 
 # Capture (record-output) layout, from each model's vendor XML <record-outputs>. The capture stream is a
 # contiguous pin block 0x600.. whose entries are physical record inputs with a Loopback PAIR inserted at a
-# model-specific position (2Pre after input 3, the others after input 9). So a plain "PCM = pin - 0x600 + 1"
-# naming mislabels the two loopback pins as PCM and shifts every record channel after them. CAPTURE_CHANNELS
-# is the total (records + 2 loopback); LOOPBACK_PINS are the two inserted pins.
+# model-specific position (2Pre after input 4, the others after input 10). Capture channels are NAMED in
+# stream order, PCM n = pin 0x600 + n - 1, which is the order the driver delivers them in, so the loopback
+# pair is PCM 05/06 on the 2Pre and PCM 11/12 on the others (as the Red maps do; operator's call, Dec 21
+# 2026: until then the pair was numbered last and the driver moved it to the end of each frame).
+# CAPTURE_CHANNELS is the total (records + 2 loopback); LOOPBACK_PINS are the two inserted pins, still
+# needed for the meter slots (capture_record_pins).
 CAPTURE_CHANNELS = {"clarett-2pre": 14, "clarett-4pre": 20, "clarett-8pre": 20, "clarett-8prex": 28}
 LOOPBACK_PINS    = {"clarett-2pre": (0x604, 0x605), "clarett-4pre": (0x60a, 0x60b),
                     "clarett-8pre": (0x60a, 0x60b), "clarett-8prex": (0x60a, 0x60b)}
 
 def capture_record_pins(slug):
     """Ordered capture pins that are physical record channels (loopback excluded). Index i is record
-    input i -> PCM (i+1) -> meter slot i."""
+    input i -> meter slot i."""
     loop = LOOPBACK_PINS[slug]
     return [p for p in range(0x600, 0x600 + CAPTURE_CHANNELS[slug]) if p not in loop]
 
 def capture_names(slug):
-    """capture pin -> display name. Every capture channel is a PCM input: the physical records are
-    numbered PCM 1..N by input order, and the inserted loopback pair continues that numbering
-    (2Pre -> PCM 13/14, 4Pre/8Pre -> PCM 19/20, 8PreX -> PCM 27/28) rather than forming a separate
-    "Loopback" category. The loopback pins sit mid-block by register order but are numbered as if
-    appended after the records."""
-    loop = LOOPBACK_PINS[slug]
-    n_records = CAPTURE_CHANNELS[slug] - len(loop)
-    out, n = OD(), 0
-    for p in range(0x600, 0x600 + CAPTURE_CHANNELS[slug]):
-        if p in loop:
-            out[p] = f"PCM {n_records + loop.index(p) + 1:02d}"
-        else:
-            n += 1
-            out[p] = f"PCM {n:02d}"
-    return out
+    """capture pin -> display name, in stream order: PCM n is capture channel n."""
+    return OD((p, f"PCM {p - 0x600 + 1:02d}")
+              for p in range(0x600, 0x600 + CAPTURE_CHANNELS[slug]))
 
 
 def name_sources(srcs):
