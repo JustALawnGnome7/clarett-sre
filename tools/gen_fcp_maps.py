@@ -758,6 +758,11 @@ for slug, spec in MODELS.items():
                 # Marks this destination as a mixer input; fcp-server addresses the SET_MIX matrix
                 # as mix_output * mix_input_count + mixer-input-index (dims come from MIX_INFO).
                 entry["mixer-input-index"] = mix_idx
+            if pin in LOOPBACK_PINS.get(slug, ()):
+                # The capture loopback pair. fcp-server lists these destinations' PCM numbers in a
+                # read-only control ("Loopback Capture Channels") so a client can tell them from the
+                # record channels: alsa-scarlett-gui's Direct preset skips them.
+                entry["loopback"] = True
             dev_dests.append(entry)
             alsa_sinks.append(OD([("device_name", nm), ("alsa_name", alsa_sink_name(nm))]))
 
