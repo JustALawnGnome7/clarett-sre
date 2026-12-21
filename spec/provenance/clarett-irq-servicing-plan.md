@@ -527,3 +527,13 @@ reached the device from the post-wake burst (fcp-server's re-read after the resu
 wake) until the stream stopped**, apart from meter reads, so nothing on the host re-clocked it. The rate
 fits 44.1 kHz (172 events per 2 s), but that is a fit, not a measurement. The servicing path cannot set the
 device's clock, so this is read as device-side; whether the step 4 build shows the same was not checked.
+
+**Addendum, Dec 21 2026 — what the reads cost, and `.pointer` from the tick** (snd-clarett `c77491d`). With
+`tools/bench/pcm_cb_cost.sh` (tracefs function profiler): one `+0x20` read costs ~5.5-6 us (Red 8Line behind
+the dock) and ~5.2 us (8PreX). Reads per period event before the change: 6 for a duplex aplay/arecord pair
+(capture and playback `.pointer` from the tick's `snd_pcm_period_elapsed()`, the tick's fill, each client's
+`.pointer`, the `.ack` fill), 4 under PipeWire (it never calls `.pointer` itself). `.pointer` called from the
+tick now reports the positions the tick just updated: 6 -> 4 and 4 -> 2 per event, ~0.8 % of a core saved on
+a 64-frame duplex. E6's timestamp `.pointer` would have removed only the clients' two reads, which PipeWire
+does not make, so it was not pursued; the fill keeps its read (step 4's finding). Full record in `CLAUDE.md`.
+

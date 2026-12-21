@@ -412,6 +412,30 @@ how the Sep 2 ones were lost) and are committed; routine follow-up captures of a
   bridges, `hdr_type != NORMAL`), but `reset_method` is **`bus` only, no FLR**. The host also cannot
   assign an I/O window to `08:00.0` (`can't assign; no space`, ×4) — benign, the endpoint has no I/O BAR.
 
+- **★★ REDNET CONTROL REWRITES AND SAVES THE RED'S ROUTING AT EVERY CONNECT, AND ON Dec 14 2026 ITS TABLES
+  BROKE OURS (found and repaired Dec 21 2026).** Symptom: fcp-server logged `Cannot find router slot for
+  PCM 59 pin 0x63a` at every start from the first one after a RedNet Control knob trace (Dec 14), then
+  stopped building destinations (no PCM 59/60 route controls), and routes at 96/192 kHz landed nowhere
+  (`loopback_order.sh` failed every leg on the last two capture channels of each band). **The device's
+  tables, read with `tools/fcp_mux_dump.c` and compared with `tools/mux_compare.py`, were the full size
+  (156/140/98) with the sources in the vendor order but the capture DESTINATIONS renumbered:** band 0
+  entries 10-57 two pins low (capture 11/12 twice, 59/60 gone); bands 1/2 similar, skipping the ADAT pins
+  S/MUX drops (as if numbered like the 48 kHz table, not re-pinned), with 8 missing and 8 duplicated each;
+  plus mixer inputs fed from playback +10. **The Dec 14 trace (kept off-repo) shows RedNet Control wrote
+  exactly that** (band 0 identical entry for entry) right after zeroing all 32 mixes, then `DATA_CMD{5}`
+  flash saves for the rest of the session. The Sep 4 capture (`captures/red_8line.log`) shows the same
+  connect-time push (zero mixes, SET_MUX x3, save), whose tables are what `arm_red_8line.h` holds, so our
+  "vendor default" is RedNet Control's Sep 4 push. Why its tables changed between the two is unknown (its
+  saved routing state or a version change on the Windows side). **Repair:** `tools/arm_mux_table.py` ->
+  table file, `tools/fcp_mux_write.c --write --save` (MUX_WRITE per band, read back identical, then
+  `DATA_CMD{5}`); held across a power cycle; `loopback_order.sh` 8/8. **Consequence: connecting a Red to
+  RedNet Control overwrites its routing and mixes, saved.** Fix RedNet Control's own routing before the
+  Red goes back to it, and check with a dump afterwards. **Open (fcp-server):** a destination missing from
+  the device's table drops every destination after it (`mux.c` returns instead of skipping), misses at
+  96/192 kHz are silent; and `loopback_order.sh`'s route restore left PCM 31/32/51/52 at 96 kHz and PCM
+  31/32 at 192 kHz on other Dante channels (read a route, write it back, and it does not round-trip at
+  those rates), saved by fcp-server's flash save.
+
 ### RESOLVED by hot-plug — Windows will not BOOT with the Red 8Line attached, but takes it fine at runtime (Sep 4 2026)
 
 A Clarett 8PreX in the **identical** slot, guest address and domain config boots fine, which is the
@@ -675,7 +699,12 @@ tools/fcp_*.c                         Bench tools driving the hwdep directly (st
                                       it holds the hwdep exclusively). fcp_cfg_read: GET_DATA a config
                                       byte range, the only way to see what actually reached the device;
                                       fcp_meter_watch: which meter slot a channel moves; fcp_mux_probe:
-                                      MUX_READ windowing; fcp_cap_read: the per-category CAP_READ bytes (categories 0-9 + DATA)
+                                      MUX_READ windowing; fcp_mux_dump: the routing tables (all bands
+                                      as a table file, or one band readable); fcp_mux_write: write a
+                                      table file back, read back, optional flash save (with
+                                      mux_compare.py, which diffs a dump against arm_<model>.h by
+                                      destination, and arm_mux_table.py, arm_<model>.h -> table file);
+                                      fcp_cap_read: the per-category CAP_READ bytes (categories 0-9 + DATA)
                                       + a GET_DATA probe (diagnoses fcp-server's "does not support
                                       required INIT category" — unarmed device vs zero capabilities);
                                       fcp_cmd: ANY opcode with request bytes from the command line,
@@ -1850,6 +1879,27 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
   interrupts) and in Multichannel Duplex without the flag in timer mode (buffer 4096, capture headroom
   32). The old comment's warning (a timer client underruns every period) no longer holds. TONE3000
   never queries the flag (no `snd_pcm_hw_params_is_batch` in its binary). Script kept off-repo.
+- **★ `.pointer` FROM THE PERIOD TICK READS NOTHING (Dec 21 2026, snd-clarett `c77491d`).** Measured first
+  with `tools/bench/pcm_cb_cost.sh` (the kernel function profiler via tracefs; calls, mean CPU time and
+  share of a core per callback): **one ring-position read (`+0x20`, `clarett_engine_live()`) costs ~5.5-6 us
+  on the Red 8Line behind the dock and ~5.2 us on the 8PreX** (its own TB1 controller), and a 64/60ch
+  duplex aplay/arecord at a 64-frame period made 6 per period event (2.6 % of a core in reads): capture
+  and playback `.pointer` from `snd_pcm_period_elapsed()` in the tick, the tick's fill, each client's
+  `.pointer`, and the `.ack` fill. **PipeWire (Pro Audio, period 256) never calls `.pointer` itself** (it
+  reads the mmapped status), so it made 4: the two from the tick and the two fills; and no capture `.ack`
+  (SYNC_APPLPTR is playback-only, so capture's appl_ptr goes through the mmapped control). Since the tick
+  has just copied capture to the event and its fill has just read playback's position, `.pointer` called
+  from it (`c->elapsed_task == current`) now reports those (late at most, never ahead, never backwards).
+  Result: duplex 6 -> 4 reads per event (64-frame period: 2.57 -> 1.77 % of a core, tick 34.6 -> 23.4 us);
+  PipeWire 4 -> 2 (`.pointer` 6.0 -> 0.26 us mean). The `.ack`/fill read stays: its 16-frame guard needs
+  the current fetch position (step 4's short-lead data), and a timestamp `.pointer` for clients (E6) was
+  dropped since PipeWire never makes that call. Tested (scratch `E38371B` with a runtime lever, then the
+  committed build `FDB1E9A`): Red `lead_ab.sh` vs `main` 0 lost / 0 breaks both (gaps 7 vs 3, all client
+  underruns), `tx_guard_lead.sh` breaks 0 x12, `live_cap.sh` 5/5 at 48/96 kHz, `loopback_order.sh` 8/8
+  (after the routing repair below); 8PreX `loopback_order.sh` 9/9. The one `arecord` overrun per
+  `tx_guard_lead.sh` run is the test's own (present with the skip off). Of the PCM info flags,
+  INTERLEAVED, MMAP and SYNC_APPLPTR are load-bearing; MMAP_VALID and BLOCK_TRANSFER are true and read by
+  nothing installed.
 - **★★ THE STREAM IS SERVICED FROM THE INTERRUPT; THE `clarett-svc` KTHREAD IS GONE (Nov 23 2026, snd-clarett
   `baf9a0f`, `afc26d3`, `1c7b060`; `spec/provenance/clarett-irq-servicing-plan.md`, data-plane §21).** The vec0
   hard handler is the one owner of `0x100` and every cause block (the vendor's sweep, so it also acks the
