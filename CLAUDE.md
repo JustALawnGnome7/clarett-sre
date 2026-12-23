@@ -774,7 +774,16 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
     RPM Fusion's build farm — pass `--define 'buildforkernels akmod'` or `--define "kernels $(uname -r)"`.
   - **License GPL-2.0-only** (`LICENSE` md5 `b234ee4d69f5fce4486a80fdaf4a4263`);
     `MODULE_LICENSE("GPL")` is correct alongside it — do not "fix" it.
-  - **Version 0.6.0 since Dec 11 2026** (snd-clarett `ed6edab`, tag `v0.6.0`; the changes are `5364ebc`, `e2d90e3`,
+  - **Version 0.7.0 since Dec 22 2026** (snd-clarett `d47fb7c`, tag `v0.7.0`; the changes are `79de1a2`, `eb6d432`,
+    `608ff57`, `1632d4a`, `c77491d`, `cb65827`): the unit's settings (flash save, knob follow, 8PreX meter tables)
+    are fcp-server's; family defaults in place of the model table, with the `Clarett:<slug>` component and
+    `/proc/asound/cardN/clarett` removed; BATCH dropped; no position read in the tick's `.pointer`; Clarett capture
+    in stream order; `rxfault=` telemetry. A minor bump: **it needs the matching fcp-server AND maps** (fcp-support
+    `snd_clarett`, `897ab2b` or later), and alsa-scarlett-gui `17f0069` for Direct to skip the loopback pair.
+    **Tested on all five models:** `loopback_order.sh` (9/9 each Clarett, 8/8 Red); `live_cap.sh` on all but the
+    2Pre. NOT re-run on the final code: MIDI, sleep, the knob, `duplex_stress.sh` on every model. srcversion
+    `DE84F17205A1EBAE23E843B` = the tested build's.
+  - **Version 0.6.0 from Dec 11 2026** (snd-clarett `ed6edab`, tag `v0.6.0`; the changes are `5364ebc`, `e2d90e3`,
     `89f7e94`): the unit's model ID published as the card component `FCP<family>:<model>` and the card attributes
     `fcp_family`/`fcp_model`; `udev/79-clarett-naming.rules` names each model from them (udev, PipeWire, GNOME),
     replacing the WirePlumber drop-in, which is removed; and a stop that leaves `0x110` bit 0 set (the engine
@@ -860,7 +869,7 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
     0.1.1 from the public repo's first commit through every change up to the TX guard. Bumped in
     dkms.conf and both specs, which `make rpm-*` checks agree.
   - **The specs carry a dated `%changelog` (operator's call, Oct 19 2026): release dates in the specs are
-    exempt from the no-dates rule.** Add an entry to both specs with each version bump. **First tag: `v0.2.0`** (annotated, on snd-clarett `075a53b`, Oct 19 2026); **`v0.2.1`** (annotated, on `293be10`, Oct 21 2026); **`v0.2.2`** (annotated, on `736a99d`, Oct 23 2026); **`v0.2.3`** (annotated, on `162e980`, Oct 23 2026); **`v0.3.0`** (annotated, on `96bc47f`, Nov 4 2026); **`v0.4.0`** (annotated, on `44ddc6d`, Nov 13 2026); **`v0.4.1`** (annotated, on `b1adab0`, Nov 17 2026); **`v0.4.2`** (annotated, on `6641cf6`, Nov 19 2026); **`v0.5.0`** (annotated, on `0c25efa`, Nov 23 2026); **`v0.5.1`** (annotated, on `3241d88`, Nov 24 2026); **`v0.5.2`** (annotated, on `ff5a963`, Nov 24 2026); **`v0.5.3`** (annotated, on `6da430e`, Nov 24 2026); **`v0.5.4`** (annotated, on `a7c2c6d`, Dec 1 2026); **`v0.6.0`** (annotated, on `ed6edab`, Dec 11 2026). Tag each release as `vX.Y.Z` on its version commit.
+    exempt from the no-dates rule.** Add an entry to both specs with each version bump. **First tag: `v0.2.0`** (annotated, on snd-clarett `075a53b`, Oct 19 2026); **`v0.2.1`** (annotated, on `293be10`, Oct 21 2026); **`v0.2.2`** (annotated, on `736a99d`, Oct 23 2026); **`v0.2.3`** (annotated, on `162e980`, Oct 23 2026); **`v0.3.0`** (annotated, on `96bc47f`, Nov 4 2026); **`v0.4.0`** (annotated, on `44ddc6d`, Nov 13 2026); **`v0.4.1`** (annotated, on `b1adab0`, Nov 17 2026); **`v0.4.2`** (annotated, on `6641cf6`, Nov 19 2026); **`v0.5.0`** (annotated, on `0c25efa`, Nov 23 2026); **`v0.5.1`** (annotated, on `3241d88`, Nov 24 2026); **`v0.5.2`** (annotated, on `ff5a963`, Nov 24 2026); **`v0.5.3`** (annotated, on `6da430e`, Nov 24 2026); **`v0.5.4`** (annotated, on `a7c2c6d`, Dec 1 2026); **`v0.6.0`** (annotated, on `ed6edab`, Dec 11 2026); **`v0.7.0`** (annotated, on `d47fb7c`, Dec 22 2026). Tag each release as `vX.Y.Z` on its version commit.
 - **★ USERSPACE INSTALL IS fcp-support's, AND END USERS NEVER TOUCH THIS REPO (Sep 25 2026, operator's
   call).** The intent is that fcp-support ships the maps. **AT THE MOMENT only our fork does**
   (github.com/JustALawnGnome7/fcp-support, `snd_clarett` branch): the maps are in its `data/`, and its
