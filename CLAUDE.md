@@ -774,8 +774,8 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
     RPM Fusion's build farm — pass `--define 'buildforkernels akmod'` or `--define "kernels $(uname -r)"`.
   - **License GPL-2.0-only** (`LICENSE` md5 `b234ee4d69f5fce4486a80fdaf4a4263`);
     `MODULE_LICENSE("GPL")` is correct alongside it — do not "fix" it.
-  - **★★★ THE STUCK STOP IS A STOP LANDING LATE IN A CAPTURE DESCRIPTOR — FIXED Dec 22 2026, after 0.7.2, not yet
-    released (snd-clarett `4ef0e83`, srcversion `77A48F86486F00DA63E954C`).** The Dec 3-11 engine wedge, reproduced on
+  - **Version 0.7.3 since Dec 22 2026** (snd-clarett `3fab48d`, tag `v0.7.3`): the one fix below.
+    **★★★ THE STUCK STOP IS A STOP LANDING LATE IN A CAPTURE DESCRIPTOR (fix `4ef0e83`, srcversion `77A48F86486F00DA63E954C`).** The Dec 3-11 engine wedge, reproduced on
     the laptop in under a minute with 2-3 ms streams stopped at random moments: stream length does not matter,
     the stop's phase does. **8PreX, unfixed, random stops:** 192 kHz 14 of 3310, 96 kHz 10 of 6383, 48 kHz 8 of
     7234, so **48 kHz is affected too** (the overnight churns, near-clean there, perhaps stopped at much the same
@@ -783,10 +783,14 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
     83 us): 0 of 14063 at 0-50 us, 1 of 2034 at 60, 10 of 223 at 70. `clarett_stop_at_boundary()` now polls `0x320`
     and writes `0x110 = 0` as it moves (IRQs off from that read to the write; 800 us limit). **After:** 0 stuck in
     37313 (8PreX), 21718 (8Pre), 21854 (4Pre), 21822 (2Pre), 15358 (Red, which never had it). Only the 8PreX was
-    measured unfixed. The check and reset of 0.6.0 stay. **Not run on it:** sleep, unplug mid-stream, loopback
-    ramps, a long churn on the ASRock. Off-repo: `~/clarett-bench/stuckstop` (`fixtest.sh <card id>`, `aim.sh`).
+    measured unfixed. The check and reset of 0.6.0 stay. **Also passed (laptop):**
+    `loopback_order.sh` 9/9 (2Pre) and 8/8 (Red); the 2Pre powered off during a 192 kHz duplex (both clients got
+    ENODEV, nothing hung); a Red capture held across s2idle once and deep twice, resumed in place. **Not run on
+    it:** a long churn on the ASRock. **Side finding, OPEN, older than these fixes:** 2 of 277 loopback legs lost
+    playback's first 16 frames (run 17 short: 2Pre 192 kHz, Red 96 kHz in November), and `ramp_check.py` calls it a
+    pass; likely a START within `tx_guard` of the period boundary it anchors on (from the code, untested). Off-repo: `~/clarett-bench/stuckstop` (`fixtest.sh <card id>`, `aim.sh`).
     **Method:** a rare fault in overnight runs was a phase, not a rate; randomise the phase and shorten the cycle.
-  - **Version 0.7.2 since Dec 22 2026** (snd-clarett `955c8fd`, tag `v0.7.2`): the one fix below. Run on all five models.
+  - **Version 0.7.2 from Dec 22 2026** (snd-clarett `955c8fd`, tag `v0.7.2`): the one fix below. Run on all five models.
     **★★ THE ADDRESS-0 READ AT ATTACH IS A STOP THAT CUTS OFF THE ARM (fix `6066f5e`, srcversion `184858C74897E0A99D43135`).** An arm needs up to ~400 us to load its
     first descriptors (`0x218` reaches 14-16 on the Claretts, 23+ on the Red); stopped before that, the unit reads
     bus address 0 or never goes idle (`0x110` bit 0 stuck, reset needed). WirePlumber does it at every attach:
@@ -911,7 +915,7 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
     0.1.1 from the public repo's first commit through every change up to the TX guard. Bumped in
     dkms.conf and both specs, which `make rpm-*` checks agree.
   - **The specs carry a dated `%changelog` (operator's call, Oct 19 2026): release dates in the specs are
-    exempt from the no-dates rule.** Add an entry to both specs with each version bump. **First tag: `v0.2.0`** (annotated, on snd-clarett `075a53b`, Oct 19 2026); **`v0.2.1`** (annotated, on `293be10`, Oct 21 2026); **`v0.2.2`** (annotated, on `736a99d`, Oct 23 2026); **`v0.2.3`** (annotated, on `162e980`, Oct 23 2026); **`v0.3.0`** (annotated, on `96bc47f`, Nov 4 2026); **`v0.4.0`** (annotated, on `44ddc6d`, Nov 13 2026); **`v0.4.1`** (annotated, on `b1adab0`, Nov 17 2026); **`v0.4.2`** (annotated, on `6641cf6`, Nov 19 2026); **`v0.5.0`** (annotated, on `0c25efa`, Nov 23 2026); **`v0.5.1`** (annotated, on `3241d88`, Nov 24 2026); **`v0.5.2`** (annotated, on `ff5a963`, Nov 24 2026); **`v0.5.3`** (annotated, on `6da430e`, Nov 24 2026); **`v0.5.4`** (annotated, on `a7c2c6d`, Dec 1 2026); **`v0.6.0`** (annotated, on `ed6edab`, Dec 11 2026); **`v0.7.0`** (annotated, on `d47fb7c`, Dec 22 2026); **`v0.7.1`** (annotated, on `fd88ce3`, Dec 22 2026); **`v0.7.2`** (annotated, on `955c8fd`, Dec 22 2026). Tag each release as `vX.Y.Z` on its version commit.
+    exempt from the no-dates rule.** Add an entry to both specs with each version bump. **First tag: `v0.2.0`** (annotated, on snd-clarett `075a53b`, Oct 19 2026); **`v0.2.1`** (annotated, on `293be10`, Oct 21 2026); **`v0.2.2`** (annotated, on `736a99d`, Oct 23 2026); **`v0.2.3`** (annotated, on `162e980`, Oct 23 2026); **`v0.3.0`** (annotated, on `96bc47f`, Nov 4 2026); **`v0.4.0`** (annotated, on `44ddc6d`, Nov 13 2026); **`v0.4.1`** (annotated, on `b1adab0`, Nov 17 2026); **`v0.4.2`** (annotated, on `6641cf6`, Nov 19 2026); **`v0.5.0`** (annotated, on `0c25efa`, Nov 23 2026); **`v0.5.1`** (annotated, on `3241d88`, Nov 24 2026); **`v0.5.2`** (annotated, on `ff5a963`, Nov 24 2026); **`v0.5.3`** (annotated, on `6da430e`, Nov 24 2026); **`v0.5.4`** (annotated, on `a7c2c6d`, Dec 1 2026); **`v0.6.0`** (annotated, on `ed6edab`, Dec 11 2026); **`v0.7.0`** (annotated, on `d47fb7c`, Dec 22 2026); **`v0.7.1`** (annotated, on `fd88ce3`, Dec 22 2026); **`v0.7.2`** (annotated, on `955c8fd`, Dec 22 2026); **`v0.7.3`** (annotated, on `3fab48d`, Dec 22 2026). Tag each release as `vX.Y.Z` on its version commit.
 - **★ USERSPACE INSTALL IS fcp-support's, AND END USERS NEVER TOUCH THIS REPO (Sep 25 2026, operator's
   call).** The intent is that fcp-support ships the maps. **AT THE MOMENT only our fork does**
   (github.com/JustALawnGnome7/fcp-support, `snd_clarett` branch): the maps are in its `data/`, and its
