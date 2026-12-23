@@ -774,15 +774,15 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
     RPM Fusion's build farm — pass `--define 'buildforkernels akmod'` or `--define "kernels $(uname -r)"`.
   - **License GPL-2.0-only** (`LICENSE` md5 `b234ee4d69f5fce4486a80fdaf4a4263`);
     `MODULE_LICENSE("GPL")` is correct alongside it — do not "fix" it.
-  - **Version 0.7.2 since Dec 22 2026** (snd-clarett `da2a0e3`, tag `v0.7.2`): the one fix below. Not run on the 8PreX.
+  - **Version 0.7.2 since Dec 22 2026** (snd-clarett `955c8fd`, tag `v0.7.2`): the one fix below. Run on all five models.
     **★★ THE ADDRESS-0 READ AT ATTACH IS A STOP THAT CUTS OFF THE ARM (fix `6066f5e`, srcversion `184858C74897E0A99D43135`).** An arm needs up to ~400 us to load its
     first descriptors (`0x218` reaches 14-16 on the Claretts, 23+ on the Red); stopped before that, the unit reads
     bus address 0 or never goes idle (`0x110` bit 0 stuck, reset needed). WirePlumber does it at every attach:
     four opens and closes within a few ms, 31 of 32 cut off on 0.7.1. `clarett_engine_stop()` now waits until 2 ms
     after the arm (`arm_time`, `CLARETT_ARM_SETTLE_US`). **8Pre before (stop delay swept from userspace, no
     sudo):** >= 400 us after hw_params returns, 0 faults and 0 stuck in 1950 cycles; 250-300 us, stuck stops; <= 50 us,
-    fault bursts. **After:** 0 of either in 4500 (8Pre), 1500 (2Pre), 2000 (Red); every WirePlumber stop fully
-    loaded; power cycles with the cable attached 8Pre 4, 4Pre 2, 2Pre 2, no fault (0.7.0 that evening: 5 of 5).
+    fault bursts. **After:** 0 of either in 4500 (8Pre), 1500 (2Pre), 2000 (8PreX), 2000 (Red); not run on the 4Pre; every WirePlumber stop fully
+    loaded; power cycles with the cable attached 8Pre 4, 4Pre 2, 2Pre 2, and one 8PreX attach, no fault (0.7.0 that evening: 5 of 5).
     **Do not judge it by the fault count at attach:** `reset_attach.sh` showed 0 faults on 0.7.1 too, with the
     stops still cut off; read `ptr0=` in the `stream-svc: stopped` lines. This is why `armstop` saw only a few per
     1000: it opens both directions before closing. Probably also the 4Pre's Dec 1 wedge at attach (unproven).
@@ -900,7 +900,7 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
     0.1.1 from the public repo's first commit through every change up to the TX guard. Bumped in
     dkms.conf and both specs, which `make rpm-*` checks agree.
   - **The specs carry a dated `%changelog` (operator's call, Oct 19 2026): release dates in the specs are
-    exempt from the no-dates rule.** Add an entry to both specs with each version bump. **First tag: `v0.2.0`** (annotated, on snd-clarett `075a53b`, Oct 19 2026); **`v0.2.1`** (annotated, on `293be10`, Oct 21 2026); **`v0.2.2`** (annotated, on `736a99d`, Oct 23 2026); **`v0.2.3`** (annotated, on `162e980`, Oct 23 2026); **`v0.3.0`** (annotated, on `96bc47f`, Nov 4 2026); **`v0.4.0`** (annotated, on `44ddc6d`, Nov 13 2026); **`v0.4.1`** (annotated, on `b1adab0`, Nov 17 2026); **`v0.4.2`** (annotated, on `6641cf6`, Nov 19 2026); **`v0.5.0`** (annotated, on `0c25efa`, Nov 23 2026); **`v0.5.1`** (annotated, on `3241d88`, Nov 24 2026); **`v0.5.2`** (annotated, on `ff5a963`, Nov 24 2026); **`v0.5.3`** (annotated, on `6da430e`, Nov 24 2026); **`v0.5.4`** (annotated, on `a7c2c6d`, Dec 1 2026); **`v0.6.0`** (annotated, on `ed6edab`, Dec 11 2026); **`v0.7.0`** (annotated, on `d47fb7c`, Dec 22 2026); **`v0.7.1`** (annotated, on `fd88ce3`, Dec 22 2026); **`v0.7.2`** (annotated, on `da2a0e3`, Dec 22 2026). Tag each release as `vX.Y.Z` on its version commit.
+    exempt from the no-dates rule.** Add an entry to both specs with each version bump. **First tag: `v0.2.0`** (annotated, on snd-clarett `075a53b`, Oct 19 2026); **`v0.2.1`** (annotated, on `293be10`, Oct 21 2026); **`v0.2.2`** (annotated, on `736a99d`, Oct 23 2026); **`v0.2.3`** (annotated, on `162e980`, Oct 23 2026); **`v0.3.0`** (annotated, on `96bc47f`, Nov 4 2026); **`v0.4.0`** (annotated, on `44ddc6d`, Nov 13 2026); **`v0.4.1`** (annotated, on `b1adab0`, Nov 17 2026); **`v0.4.2`** (annotated, on `6641cf6`, Nov 19 2026); **`v0.5.0`** (annotated, on `0c25efa`, Nov 23 2026); **`v0.5.1`** (annotated, on `3241d88`, Nov 24 2026); **`v0.5.2`** (annotated, on `ff5a963`, Nov 24 2026); **`v0.5.3`** (annotated, on `6da430e`, Nov 24 2026); **`v0.5.4`** (annotated, on `a7c2c6d`, Dec 1 2026); **`v0.6.0`** (annotated, on `ed6edab`, Dec 11 2026); **`v0.7.0`** (annotated, on `d47fb7c`, Dec 22 2026); **`v0.7.1`** (annotated, on `fd88ce3`, Dec 22 2026); **`v0.7.2`** (annotated, on `955c8fd`, Dec 22 2026). Tag each release as `vX.Y.Z` on its version commit.
 - **★ USERSPACE INSTALL IS fcp-support's, AND END USERS NEVER TOUCH THIS REPO (Sep 25 2026, operator's
   call).** The intent is that fcp-support ships the maps. **AT THE MOMENT only our fork does**
   (github.com/JustALawnGnome7/fcp-support, `snd_clarett` branch): the maps are in its `data/`, and its
