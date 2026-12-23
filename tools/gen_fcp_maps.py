@@ -1598,6 +1598,10 @@ def build_red(slug):
         # and alsa-scarlett-gui joins them again.
         entry["peak-index"] = b0_slot[pin]
         entry["_peak-index-provenance"] = "band0" if spec["init"] else "synth"
+        if pin in spec["loopback"]:
+            # As on the Claretts: fcp-server lists the pair in "Loopback Capture Channels", and
+            # alsa-scarlett-gui's Direct preset skips it.
+            entry["loopback"] = True
         dev_dests.append(entry)
         alsa_sinks.append(OD([("device_name", nm), ("alsa_name", red_sink_name(pin, nm))]))
     add_rate_meter_indices(slug, dev_dests, None if spec["init"] else bands)

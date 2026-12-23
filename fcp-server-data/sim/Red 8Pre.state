@@ -43993,4 +43993,16 @@ state.red-8pre {
 			range '0 - 4095'
 		}
 	}
+	control.1325 {
+		iface CARD
+		name 'Loopback Capture Channels'
+		value.0 19
+		value.1 20
+		comment {
+			access read
+			type INTEGER
+			count 2
+			range '1 - 255'
+		}
+	}
 }

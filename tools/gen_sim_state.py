@@ -186,6 +186,14 @@ for part, first in enumerate(range(0, n_meter, METER_PART_MAX)):
     ctl("PCM", "Level Meter", [0] * count,
         ["access 'read volatile'", "type INTEGER", f"count {count}", "range '0 - 4095'"], index=part)
 
+# fcp-server's read-only list of the capture destinations the devmap marks "loopback", by PCM number:
+# the GUI's Direct preset skips them.
+loopback_names = {d["name"] for d in spec.get("destinations", []) if d.get("loopback")}
+loopback = [int(s["alsa_name"].split()[1]) for s in amap["sinks"] if s["device_name"] in loopback_names]
+if loopback:
+    ctl("CARD", "Loopback Capture Channels", loopback,
+        ["access read", "type INTEGER", f"count {len(loopback)}", "range '1 - 255'"])
+
 print(f"state.{slug} {{")
 print("\n".join(out))
 print("}")

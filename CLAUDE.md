@@ -1685,7 +1685,8 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
   `Loop n`, `ADAT n` on a Clarett; `Input n` on the Red) were considered and not used: they name the
   default feed, not the slot. Verified: `loopback_order.sh` 9/9 on the 8PreX (PCM 11/12/13 -> ch 11/12/13,
   ch 21-28 / 17-28 dead at 96/192 kHz) and 9/9 on the 2Pre (PCM 05/06/07 -> ch 5/6/7, ch 11-14 / 9-14 dead),
-  `live_cap.sh` 6/6 on the 8PreX; 4Pre/8Pre not run (same layout as the 8PreX). Bench presets now route
+  `live_cap.sh` 6/6 on the 8PreX; 8Pre and 4Pre each 9/9 and `live_cap.sh` 6/6 (Dec 22 2026,
+  chained behind the Red), and the Red 8Line 8/8 and 7/7 the same day, so all five models pass. Bench presets now route
   the ramp to PCM 11 (2Pre PCM 05). Release note owed: Clarett capture channels moved. alsa-scarlett-gui
   stereo links saved per pair now refer to other channels.
   **Follow-up the same day: alsa-scarlett-gui's Routing -> Direct fills the PCM capture sinks with the
@@ -1693,8 +1694,9 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
   the rest** (the loopback-last numbering had hidden this: Direct ran out of inputs before reaching the
   pair). Fix: the maps mark the pair `"loopback": true` (`gen_fcp_maps.py`, from `LOOPBACK_PINS`);
   fcp-server lists their PCM numbers in a read-only card-interface control `Loopback Capture Channels`
-  (fcp-support `a8b4d97`; not created when no destination is marked, so the 8208 and Red maps are
-  unaffected); the GUI's preset fill skips those PCM sinks (alsa-scarlett-gui `17f0069`). Renaming the
+  (fcp-support `a8b4d97`; not created when no destination is marked, so the 8208 map is
+  unaffected; the four Red maps mark their pair since Dec 22 2026, Red 8Line: the control reads 9,10 and
+  Direct leaves PCM 9/10 alone, Dante 31/32 on PCM 59/60); the GUI's preset fill skips those PCM sinks (alsa-scarlett-gui `17f0069`). Renaming the
   pair "Loopback 1/2" was rejected: the GUI numbers sinks from their names (`lr_num`, 146 uses). Verified:
   the control reads 5,6 on the 2Pre; Direct leaves PCM 05/06 (2Pre) and PCM 11/12 (8PreX) alone.
 - **(SUPERSEDED Dec 21 2026, see the entry above.) ★ FIXED Oct 9 2026 IN THE DRIVER — THE CLARETT CAPTURE
