@@ -774,7 +774,24 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
     RPM Fusion's build farm — pass `--define 'buildforkernels akmod'` or `--define "kernels $(uname -r)"`.
   - **License GPL-2.0-only** (`LICENSE` md5 `b234ee4d69f5fce4486a80fdaf4a4263`);
     `MODULE_LICENSE("GPL")` is correct alongside it — do not "fix" it.
-  - **Version 0.7.0 since Dec 22 2026** (snd-clarett `d47fb7c`, tag `v0.7.0`; the changes are `79de1a2`, `eb6d432`,
+  - **Version 0.7.1 since Dec 22 2026** (snd-clarett `fd88ce3`, tag `v0.7.1`; the fix is `eb2f40f`): `clarett_svc_kick()`
+    called `pci_irq_vector()`, which takes the MSI descriptor mutex, from the backstop hrtimer (hard interrupt
+    context) about every 2 s of a stream; in every version since 0.5.0. vec0's number is now kept in `c->irq0`.
+    Fedora's kernel does not report it (`CONFIG_DEBUG_ATOMIC_SLEEP` is off); the arm64 test kernels do.
+    **★ 16 KB AND 64 KB PAGES WORK, ON REAL HARDWARE, ALL FIVE MODELS:** x86 laptop, `qemu-system-aarch64` (TCG,
+    `-M virt`, GICv3 + ITS) with the unit passed through by vfio-pci, small 7.3.10 kernels with 4, 16 and 64 KB
+    pages, fcp-server in the guest. Loopback ramps at 48 kHz (period 512 and 128), 96 and 192 kHz: 12/12
+    sample-exact per model on the fix, S/MUX-dead channels zero, 0 kernel splats (0.7.0: 16 splats, audio fine at
+    16/64 KB). Guest RAM must end below the x86 MSI window (`0xfee00000`): 2560 MB. The first run's gaps were the
+    guest reading the ramp over 9p; load it into guest memory first. **Not covered:** ARM's weak memory ordering
+    (TCG on x86 hides it), Apple's Thunderbolt/DART, MIDI data. The rig is in `~/clarett-bench/arm64` (off-repo;
+    `unit.sh <card id>` does a whole unit). On x86, `loopback_order.sh` 9/9 (8Pre) and 8/8 (Red). srcversion
+    `BAA0B9F37273E7A0D818A3D`.
+    **Side finding, OPEN: the address-0 DMA read at attach is common, not rare.** Host attaches that evening with
+    the IOMMU fault: 2Pre 2/2, 4Pre 2/2, 8Pre 3/5 on 0.7.0 (8PreX 0/2), and the Red once when 0.7.1's build loaded.
+    Every unit streamed correctly afterwards.
+    **fcp-server gap, OPEN:** a change made less than 2 s before it is stopped is not saved to flash (no save on exit).
+  - **Version 0.7.0 from Dec 22 2026** (snd-clarett `d47fb7c`, tag `v0.7.0`; the changes are `79de1a2`, `eb6d432`,
     `608ff57`, `1632d4a`, `c77491d`, `cb65827`): the unit's settings (flash save, knob follow, 8PreX meter tables)
     are fcp-server's; family defaults in place of the model table, with the `Clarett:<slug>` component and
     `/proc/asound/cardN/clarett` removed; BATCH dropped; no position read in the tick's `.pointer`; Clarett capture
@@ -869,7 +886,7 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
     0.1.1 from the public repo's first commit through every change up to the TX guard. Bumped in
     dkms.conf and both specs, which `make rpm-*` checks agree.
   - **The specs carry a dated `%changelog` (operator's call, Oct 19 2026): release dates in the specs are
-    exempt from the no-dates rule.** Add an entry to both specs with each version bump. **First tag: `v0.2.0`** (annotated, on snd-clarett `075a53b`, Oct 19 2026); **`v0.2.1`** (annotated, on `293be10`, Oct 21 2026); **`v0.2.2`** (annotated, on `736a99d`, Oct 23 2026); **`v0.2.3`** (annotated, on `162e980`, Oct 23 2026); **`v0.3.0`** (annotated, on `96bc47f`, Nov 4 2026); **`v0.4.0`** (annotated, on `44ddc6d`, Nov 13 2026); **`v0.4.1`** (annotated, on `b1adab0`, Nov 17 2026); **`v0.4.2`** (annotated, on `6641cf6`, Nov 19 2026); **`v0.5.0`** (annotated, on `0c25efa`, Nov 23 2026); **`v0.5.1`** (annotated, on `3241d88`, Nov 24 2026); **`v0.5.2`** (annotated, on `ff5a963`, Nov 24 2026); **`v0.5.3`** (annotated, on `6da430e`, Nov 24 2026); **`v0.5.4`** (annotated, on `a7c2c6d`, Dec 1 2026); **`v0.6.0`** (annotated, on `ed6edab`, Dec 11 2026); **`v0.7.0`** (annotated, on `d47fb7c`, Dec 22 2026). Tag each release as `vX.Y.Z` on its version commit.
+    exempt from the no-dates rule.** Add an entry to both specs with each version bump. **First tag: `v0.2.0`** (annotated, on snd-clarett `075a53b`, Oct 19 2026); **`v0.2.1`** (annotated, on `293be10`, Oct 21 2026); **`v0.2.2`** (annotated, on `736a99d`, Oct 23 2026); **`v0.2.3`** (annotated, on `162e980`, Oct 23 2026); **`v0.3.0`** (annotated, on `96bc47f`, Nov 4 2026); **`v0.4.0`** (annotated, on `44ddc6d`, Nov 13 2026); **`v0.4.1`** (annotated, on `b1adab0`, Nov 17 2026); **`v0.4.2`** (annotated, on `6641cf6`, Nov 19 2026); **`v0.5.0`** (annotated, on `0c25efa`, Nov 23 2026); **`v0.5.1`** (annotated, on `3241d88`, Nov 24 2026); **`v0.5.2`** (annotated, on `ff5a963`, Nov 24 2026); **`v0.5.3`** (annotated, on `6da430e`, Nov 24 2026); **`v0.5.4`** (annotated, on `a7c2c6d`, Dec 1 2026); **`v0.6.0`** (annotated, on `ed6edab`, Dec 11 2026); **`v0.7.0`** (annotated, on `d47fb7c`, Dec 22 2026); **`v0.7.1`** (annotated, on `fd88ce3`, Dec 22 2026). Tag each release as `vX.Y.Z` on its version commit.
 - **★ USERSPACE INSTALL IS fcp-support's, AND END USERS NEVER TOUCH THIS REPO (Sep 25 2026, operator's
   call).** The intent is that fcp-support ships the maps. **AT THE MOMENT only our fork does**
   (github.com/JustALawnGnome7/fcp-support, `snd_clarett` branch): the maps are in its `data/`, and its
