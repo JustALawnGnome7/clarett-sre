@@ -774,6 +774,18 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
     RPM Fusion's build farm — pass `--define 'buildforkernels akmod'` or `--define "kernels $(uname -r)"`.
   - **License GPL-2.0-only** (`LICENSE` md5 `b234ee4d69f5fce4486a80fdaf4a4263`);
     `MODULE_LICENSE("GPL")` is correct alongside it — do not "fix" it.
+  - **★★★ THE STUCK STOP IS A STOP LANDING LATE IN A CAPTURE DESCRIPTOR — FIXED Dec 22 2026, after 0.7.2, not yet
+    released (snd-clarett `4ef0e83`, srcversion `77A48F86486F00DA63E954C`).** The Dec 3-11 engine wedge, reproduced on
+    the laptop in under a minute with 2-3 ms streams stopped at random moments: stream length does not matter,
+    the stop's phase does. **8PreX, unfixed, random stops:** 192 kHz 14 of 3310, 96 kHz 10 of 6383, 48 kHz 8 of
+    7234, so **48 kHz is affected too** (the overnight churns, near-clean there, perhaps stopped at much the same
+    phase each time; unchecked). **Aimed stops** (scratch build, N us after `0x320` moves, 192 kHz, descriptor
+    83 us): 0 of 14063 at 0-50 us, 1 of 2034 at 60, 10 of 223 at 70. `clarett_stop_at_boundary()` now polls `0x320`
+    and writes `0x110 = 0` as it moves (IRQs off from that read to the write; 800 us limit). **After:** 0 stuck in
+    37313 (8PreX), 21718 (8Pre), 21854 (4Pre), 21822 (2Pre), 15358 (Red, which never had it). Only the 8PreX was
+    measured unfixed. The check and reset of 0.6.0 stay. **Not run on it:** sleep, unplug mid-stream, loopback
+    ramps, a long churn on the ASRock. Off-repo: `~/clarett-bench/stuckstop` (`fixtest.sh <card id>`, `aim.sh`).
+    **Method:** a rare fault in overnight runs was a phase, not a rate; randomise the phase and shorten the cycle.
   - **Version 0.7.2 since Dec 22 2026** (snd-clarett `955c8fd`, tag `v0.7.2`): the one fix below. Run on all five models.
     **★★ THE ADDRESS-0 READ AT ATTACH IS A STOP THAT CUTS OFF THE ARM (fix `6066f5e`, srcversion `184858C74897E0A99D43135`).** An arm needs up to ~400 us to load its
     first descriptors (`0x218` reaches 14-16 on the Claretts, 23+ on the Red); stopped before that, the unit reads
@@ -786,8 +798,7 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
     **Do not judge it by the fault count at attach:** `reset_attach.sh` showed 0 faults on 0.7.1 too, with the
     stops still cut off; read `ptr0=` in the `stream-svc: stopped` lines. This is why `armstop` saw only a few per
     1000: it opens both directions before closing. Probably also the 4Pre's Dec 1 wedge at attach (unproven).
-    **Not explained:** the stuck stops after long 96/192 kHz streams (0.6.0's reset); whether they are a stop landing
-    in a later descriptor fetch is untested. Scripts off-repo: `~/clarett-bench/addr0` (`legs.py`, `ab.sh`).
+    The stuck stops after 96/192 kHz streams are a separate fault (entry above). Scripts off-repo: `~/clarett-bench/addr0` (`legs.py`, `ab.sh`).
   - **Version 0.7.1 from Dec 22 2026** (snd-clarett `fd88ce3`, tag `v0.7.1`; the fix is `eb2f40f`): `clarett_svc_kick()`
     called `pci_irq_vector()`, which takes the MSI descriptor mutex, from the backstop hrtimer (hard interrupt
     context) about every 2 s of a stream; in every version since 0.5.0. vec0's number is now kept in `c->irq0`.
@@ -804,7 +815,7 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
     **Side finding, FIXED the same day (next entry): the address-0 DMA read at attach is common, not rare.** Host attaches that evening with
     the IOMMU fault: 2Pre 2/2, 4Pre 2/2, 8Pre 3/5 on 0.7.0 (8PreX 0/2), and the Red once when 0.7.1's build loaded.
     Every unit streamed correctly afterwards.
-    **fcp-server gap, OPEN:** a change made less than 2 s before it is stopped is not saved to flash (no save on exit).
+    **fcp-server gap, WON'T FIX (operator's call):** a change made less than 2 s before it is stopped is not saved to flash.
   - **Version 0.7.0 from Dec 22 2026** (snd-clarett `d47fb7c`, tag `v0.7.0`; the changes are `79de1a2`, `eb6d432`,
     `608ff57`, `1632d4a`, `c77491d`, `cb65827`): the unit's settings (flash save, knob follow, 8PreX meter tables)
     are fcp-server's; family defaults in place of the model table, with the `Clarett:<slug>` component and
@@ -1533,6 +1544,8 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
       cycle 13 streamed; the summary shows a reset and no failed cycle, no zero-period warning. So the fault
       is inside the device's capture engine and only a bus reset clears it, but the driver can hide it
       entirely by checking `0x110` bit 0 after every stop and resetting in the gap between streams.
+    - **CAUSE FOUND AND AVOIDED Dec 22 2026 (snd-clarett `4ef0e83`):** the stop's phase in the capture descriptor; see the
+      stuck-stop entry in the version list under Build & test.
     - **In 0.6.0 (snd-clarett `89f7e94`):** the driver checks `0x110` after every stop and resets at once if
       the engine has not gone idle. Tested on all five models (no false trigger) and its reset path on the Red.
     **★★ Dec 11 2026, evening: THE 0.6.0 RELEASE BUILD ON THE ASROCK — 3 STUCK STOPS, 3 RESETS, 0 WEDGES.**
