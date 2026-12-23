@@ -774,6 +774,20 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
     RPM Fusion's build farm — pass `--define 'buildforkernels akmod'` or `--define "kernels $(uname -r)"`.
   - **License GPL-2.0-only** (`LICENSE` md5 `b234ee4d69f5fce4486a80fdaf4a4263`);
     `MODULE_LICENSE("GPL")` is correct alongside it — do not "fix" it.
+  - **★★ THE ADDRESS-0 READ AT ATTACH IS A STOP THAT CUTS OFF THE ARM — FIXED Dec 22 2026, after 0.7.1, not yet
+    released (snd-clarett `6066f5e`, srcversion `184858C74897E0A99D43135`).** An arm needs up to ~400 us to load its
+    first descriptors (`0x218` reaches 14-16 on the Claretts, 23+ on the Red); stopped before that, the unit reads
+    bus address 0 or never goes idle (`0x110` bit 0 stuck, reset needed). WirePlumber does it at every attach:
+    four opens and closes within a few ms, 31 of 32 cut off on 0.7.1. `clarett_engine_stop()` now waits until 2 ms
+    after the arm (`arm_time`, `CLARETT_ARM_SETTLE_US`). **8Pre before (stop delay swept from userspace, no
+    sudo):** >= 400 us after hw_params returns, 0 faults and 0 stuck in 1950 cycles; 250-300 us, stuck stops; <= 50 us,
+    fault bursts. **After:** 0 of either in 4500 (8Pre), 1500 (2Pre), 2000 (Red); every WirePlumber stop fully
+    loaded; power cycles with the cable attached 8Pre 4, 4Pre 2, 2Pre 2, no fault (0.7.0 that evening: 5 of 5).
+    **Do not judge it by the fault count at attach:** `reset_attach.sh` showed 0 faults on 0.7.1 too, with the
+    stops still cut off; read `ptr0=` in the `stream-svc: stopped` lines. This is why `armstop` saw only a few per
+    1000: it opens both directions before closing. Probably also the 4Pre's Dec 1 wedge at attach (unproven).
+    **Not explained:** the stuck stops after long 96/192 kHz streams (0.6.0's reset); whether they are a stop landing
+    in a later descriptor fetch is untested. Scripts off-repo: `~/clarett-bench/addr0` (`legs.py`, `ab.sh`).
   - **Version 0.7.1 since Dec 22 2026** (snd-clarett `fd88ce3`, tag `v0.7.1`; the fix is `eb2f40f`): `clarett_svc_kick()`
     called `pci_irq_vector()`, which takes the MSI descriptor mutex, from the backstop hrtimer (hard interrupt
     context) about every 2 s of a stream; in every version since 0.5.0. vec0's number is now kept in `c->irq0`.
@@ -787,7 +801,7 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
     (TCG on x86 hides it), Apple's Thunderbolt/DART, MIDI data. The rig is in `~/clarett-bench/arm64` (off-repo;
     `unit.sh <card id>` does a whole unit). On x86, `loopback_order.sh` 9/9 (8Pre) and 8/8 (Red). srcversion
     `BAA0B9F37273E7A0D818A3D`.
-    **Side finding, OPEN: the address-0 DMA read at attach is common, not rare.** Host attaches that evening with
+    **Side finding, FIXED the same day (next entry): the address-0 DMA read at attach is common, not rare.** Host attaches that evening with
     the IOMMU fault: 2Pre 2/2, 4Pre 2/2, 8Pre 3/5 on 0.7.0 (8PreX 0/2), and the Red once when 0.7.1's build loaded.
     Every unit streamed correctly afterwards.
     **fcp-server gap, OPEN:** a change made less than 2 s before it is stopped is not saved to flash (no save on exit).
