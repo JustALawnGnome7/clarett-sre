@@ -382,5 +382,6 @@ to stream and to attach a unit nobody has seen; userspace decides what the unit 
     `readlink -f /sys/bus/pci/devices/<bdf>`, Alpine Ridge = Line model), and under passthrough a
     Red Pre would get its Line twin's maps unless something else (the appspace type word, flash)
     tells them apart.
-  Until then the predictions stay out of both tables.
+  **Dec 29 2026 (operator's call): the three Red predictions are in both tables**, marked as
+  expected, ahead of a unit's reply. Family 3 is named RedNet in the driver, with no model entries.
 - Is a family-only card name acceptable in `aplay -l` and `/proc/asound/cards` (step 3)?

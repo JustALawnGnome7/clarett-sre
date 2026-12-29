@@ -2042,14 +2042,18 @@ build_clarett_usb_8pre()
 
 # The model table fcp-server keys the Thunderbolt maps on: the unit's own MODEL_ID answer
 # (0x800005 {family, model}), which snd-clarett publishes as the card component
-# "FCP<family>:<model>", -> the stem of that model's map files. Only IDs read from a unit go
-# here; a model not listed (the Red 16Line, 4Pre and 8Pre have never been read) gets no mixer, and
-# fcp-server says so. The stems are the old slugs, so map and GUI config names stay.
+# "FCP<family>:<model>", -> the stem of that model's map files. The Red 8Pre, 4Pre and 16Line IDs
+# are [INF]: the vendor driver's INF lists them without names, and the names are inferred
+# (clarett-opcode-inference.md §18). The others were read from units. A model not listed gets no
+# mixer, and fcp-server says so. The stems are the old slugs, so map and GUI config names stay.
 FCP_MODEL_IDS = OD([
     ("0001:0001", "clarett-8pre"),
     ("0001:0002", "clarett-8prex"),
     ("0001:0003", "clarett-4pre"),
     ("0001:0004", "clarett-2pre"),
+    ("0002:0001", "red-8pre"),
+    ("0002:0003", "red-4pre"),
+    ("0002:0005", "red-16line"),
     ("0002:0006", "red-8line"),
 ])
 for _stem in FCP_MODEL_IDS.values():

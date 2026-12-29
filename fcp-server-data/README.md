@@ -12,7 +12,7 @@ the stem from the card's ALSA components string (see `alsactl info <card>`), whe
 
 - `FCP<family>:<model>` — the unit's own model ID (`0x800005`), four hex digits each, e.g.
   `FCP0002:0006` on a Red 8Line. fcp-server looks it up in **`fcp-models.json`**, which maps
-  each ID read from a real unit to its stem:
+  each ID to its stem (the three marked † are expected values, not yet read from a unit):
 
   | ID | stem |
   |---|---|
@@ -20,14 +20,15 @@ the stem from the card's ALSA components string (see `alsactl info <card>`), whe
   | `0001:0002` | `clarett-8prex` |
   | `0001:0003` | `clarett-4pre` |
   | `0001:0004` | `clarett-2pre` |
+  | `0002:0001` † | `red-8pre` |
+  | `0002:0003` † | `red-4pre` |
+  | `0002:0005` † | `red-16line` |
   | `0002:0006` | `red-8line` |
 
-- `Clarett:<slug>` — the model the driver picked; the slug is the stem. The fallback when
-  the ID is missing (an older driver, a unit that did not answer), the table is missing,
-  or the table does not list the ID (the Red 16Line, 4Pre and 8Pre, never read). It also
-  wins a disagreement, with a warning: until a Red 4Pre or 8Pre has been read, whether it
-  reports its own ID or its Line twin's is unknown, and the driver tells the twins apart
-  by the unit's Thunderbolt controller.
+- `Clarett:<slug>` — the model an older driver picked; the slug is the stem. Published only
+  before 0.7.0, and the fallback when the table is missing or does not list the ID. Whether a
+  Red 4Pre or 8Pre reports its own ID, as the table expects, or its Line twin's is unconfirmed
+  until one has been read.
 
 fcp-server logs the key it chose (`Map key: red-8line`), and why it fell back if it did.
 The slug is to be retired eventually (`spec/provenance/clarett-model-key-plan.md`); new
@@ -58,7 +59,7 @@ cp fcp-server-data/fcp-*.json ../fcp-support/data/
 ```
 
 The glob takes `fcp-models.json` too. The generator writes it from its `FCP_MODEL_IDS`
-table, which lists only IDs read from a unit, and checks that each stem has both map files.
+table and checks that each stem has both map files.
 
 A regenerated map that has not been copied across is not installed, and nothing says so --
 diff `fcp-support/data/` against `fcp-server-data/` when something that was fixed stops

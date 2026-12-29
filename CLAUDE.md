@@ -651,8 +651,8 @@ snd-clarett/                          GIT SUBMODULE -> github.com/JustALawnGnome
                                       card's fcp_family/fcp_model attributes (the unit's MODEL_ID) as
                                       ID_MODEL_FROM_DATABASE, which PipeWire uses. Replaced the WirePlumber
                                       drop-in wireplumber/51-clarett-naming.conf (REMOVED, operator's call).
-                                      Lists only IDs read from units, so a Red 4Pre/8Pre/16Line shows as
-                                      "Clarett" until its ID is read and added. gen_fcp_maps.py checks its
+                                      The Red 4Pre/8Pre/16Line IDs are expected values, not read from units
+                                      (Dec 29 2026); family 3 = "RedNet". gen_fcp_maps.py checks its
                                       IDs against fcp-models.json. `make udev-install`, DKMS, both specs.
 fcp-server-data/*.json                Authored devmap + alsa-map pairs per model: the control set
                                       userspace (fcp-server) builds. See its README.
@@ -774,7 +774,13 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
     RPM Fusion's build farm — pass `--define 'buildforkernels akmod'` or `--define "kernels $(uname -r)"`.
   - **License GPL-2.0-only** (`LICENSE` md5 `b234ee4d69f5fce4486a80fdaf4a4263`);
     `MODULE_LICENSE("GPL")` is correct alongside it — do not "fix" it.
-  - **Version 0.7.3 since Dec 22 2026** (snd-clarett `3fab48d`, tag `v0.7.3`): the one fix below.
+  - **Version 0.7.4 since Dec 29 2026** (snd-clarett `6f4286e`, tag `v0.7.4`; the change is `fd80108`): names only.
+    The Red 8Pre `2,1`, 4Pre `2,3` and 16Line `2,5` are in the name list, the udev rules and `fcp-models.json`
+    (fcp-support `c6c65c1`), and family 3 is named RedNet with no model entries. **The IDs come from the vendor driver's
+    INF (opcode notes §18), not from a unit**; if one is wrong, that unit loads another model's maps. The driver still
+    claims only `1cb5:0002`, not the PCIeNX's `1cb5:0101`. **Not loaded on hardware**: first check, the Red 8Line
+    still comes up as "Red 8Line" with its mixer. srcversion `A06F02BA3F935735ADE40C1`.
+  - **Version 0.7.3 from Dec 22 2026** (snd-clarett `3fab48d`, tag `v0.7.3`): the one fix below.
     **★★★ THE STUCK STOP IS A STOP LANDING LATE IN A CAPTURE DESCRIPTOR (fix `4ef0e83`, srcversion `77A48F86486F00DA63E954C`).** The Dec 3-11 engine wedge, reproduced on
     the laptop in under a minute with 2-3 ms streams stopped at random moments: stream length does not matter,
     the stop's phase does. **8PreX, unfixed, random stops:** 192 kHz 14 of 3310, 96 kHz 10 of 6383, 48 kHz 8 of
@@ -915,7 +921,7 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
     0.1.1 from the public repo's first commit through every change up to the TX guard. Bumped in
     dkms.conf and both specs, which `make rpm-*` checks agree.
   - **The specs carry a dated `%changelog` (operator's call, Oct 19 2026): release dates in the specs are
-    exempt from the no-dates rule.** Add an entry to both specs with each version bump. **First tag: `v0.2.0`** (annotated, on snd-clarett `075a53b`, Oct 19 2026); **`v0.2.1`** (annotated, on `293be10`, Oct 21 2026); **`v0.2.2`** (annotated, on `736a99d`, Oct 23 2026); **`v0.2.3`** (annotated, on `162e980`, Oct 23 2026); **`v0.3.0`** (annotated, on `96bc47f`, Nov 4 2026); **`v0.4.0`** (annotated, on `44ddc6d`, Nov 13 2026); **`v0.4.1`** (annotated, on `b1adab0`, Nov 17 2026); **`v0.4.2`** (annotated, on `6641cf6`, Nov 19 2026); **`v0.5.0`** (annotated, on `0c25efa`, Nov 23 2026); **`v0.5.1`** (annotated, on `3241d88`, Nov 24 2026); **`v0.5.2`** (annotated, on `ff5a963`, Nov 24 2026); **`v0.5.3`** (annotated, on `6da430e`, Nov 24 2026); **`v0.5.4`** (annotated, on `a7c2c6d`, Dec 1 2026); **`v0.6.0`** (annotated, on `ed6edab`, Dec 11 2026); **`v0.7.0`** (annotated, on `d47fb7c`, Dec 22 2026); **`v0.7.1`** (annotated, on `fd88ce3`, Dec 22 2026); **`v0.7.2`** (annotated, on `955c8fd`, Dec 22 2026); **`v0.7.3`** (annotated, on `3fab48d`, Dec 22 2026). Tag each release as `vX.Y.Z` on its version commit.
+    exempt from the no-dates rule.** Add an entry to both specs with each version bump. **First tag: `v0.2.0`** (annotated, on snd-clarett `075a53b`, Oct 19 2026); **`v0.2.1`** (annotated, on `293be10`, Oct 21 2026); **`v0.2.2`** (annotated, on `736a99d`, Oct 23 2026); **`v0.2.3`** (annotated, on `162e980`, Oct 23 2026); **`v0.3.0`** (annotated, on `96bc47f`, Nov 4 2026); **`v0.4.0`** (annotated, on `44ddc6d`, Nov 13 2026); **`v0.4.1`** (annotated, on `b1adab0`, Nov 17 2026); **`v0.4.2`** (annotated, on `6641cf6`, Nov 19 2026); **`v0.5.0`** (annotated, on `0c25efa`, Nov 23 2026); **`v0.5.1`** (annotated, on `3241d88`, Nov 24 2026); **`v0.5.2`** (annotated, on `ff5a963`, Nov 24 2026); **`v0.5.3`** (annotated, on `6da430e`, Nov 24 2026); **`v0.5.4`** (annotated, on `a7c2c6d`, Dec 1 2026); **`v0.6.0`** (annotated, on `ed6edab`, Dec 11 2026); **`v0.7.0`** (annotated, on `d47fb7c`, Dec 22 2026); **`v0.7.1`** (annotated, on `fd88ce3`, Dec 22 2026); **`v0.7.2`** (annotated, on `955c8fd`, Dec 22 2026); **`v0.7.3`** (annotated, on `3fab48d`, Dec 22 2026); **`v0.7.4`** (annotated, on `6f4286e`, Dec 29 2026). Tag each release as `vX.Y.Z` on its version commit.
 - **★ USERSPACE INSTALL IS fcp-support's, AND END USERS NEVER TOUCH THIS REPO (Sep 25 2026, operator's
   call).** The intent is that fcp-support ships the maps. **AT THE MOMENT only our fork does**
   (github.com/JustALawnGnome7/fcp-support, `snd_clarett` branch): the maps are in its `data/`, and its

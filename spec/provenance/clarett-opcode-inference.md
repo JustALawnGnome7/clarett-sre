@@ -927,7 +927,8 @@ rate-aware plan's section 4 for what the clock does with that source.
 INF is plain text telling Windows which devices a driver supports; no vendor code was read. Source:
 `FocusriteCustom.inf`, driver 4.150.0.432 (Aug 2026), as installed with RedNet Control 2; versions
 4.143 and 4.144 carry the same PCI IDs and model table. The file stays out of this repo, like the
-descriptors. Nothing here is used by the driver or the maps.
+descriptors. The driver and `fcp-models.json` use the three Red IDs below and the family 3 name
+(snd-clarett 0.7.4), marked there as expected.
 
 ### Two PCI IDs, one driver
 
