@@ -920,3 +920,75 @@ trace on for the true reply size; the source changed through the driver's Clock 
 So a userspace owner of Clock Source could read the source back, but would have to store it and
 re-apply it at every power-up itself, as alsactl does for the driver's control today. See the
 rate-aware plan's section 4 for what the clock does with that source.
+
+## 18. Addendum (Dec 29 2026): model IDs and the RedNet PCIeNX/TNX, from the vendor driver's INF `[INF]`
+
+**`[INF]` = read from the text of the vendor's driver install file, not observed on hardware.** An
+INF is plain text telling Windows which devices a driver supports; no vendor code was read. Source:
+`FocusriteCustom.inf`, driver 4.150.0.432 (Aug 2026), as installed with RedNet Control 2; versions
+4.143 and 4.144 carry the same PCI IDs and model table. The file stays out of this repo, like the
+descriptors. Nothing here is used by the driver or the maps.
+
+### Two PCI IDs, one driver
+
+| PCI ID | the INF's name | driver |
+|---|---|---|
+| `1cb5:0002` | "Clarett and Reds" | `FocusritePCIe.sys` |
+| `1cb5:0101` | "RedNet PCIeNX" | `FocusritePCIe.sys` |
+
+The macOS driver's `Info.plist` (4.116.2.7) matches the same two IDs with one kext. The TNX is not
+named in the INF.
+
+### The model table
+
+The driver's `DeviceLatencies` registry default is 480 bytes: 48 records of five little-endian
+`u16`. In 38 of them the first two words are a USB product ID and `0x1235`, Focusrite's USB vendor
+ID. The other ten carry 1, 2 or 3 in the second word, and read as `{model, family}`, the
+`0x800005` (MODEL_ID) pair with its words swapped:
+
+| family, model | three values | product | basis for the name |
+|---|---|---|---|
+| 1, 1 | 56 83 145 | Clarett 8Pre | `[HW]` ID read from the unit |
+| 1, 2 | 56 83 145 | Clarett 8PreX | `[HW]` |
+| 1, 3 | 52 84 146 | Clarett 4Pre | `[HW]` |
+| 1, 4 | 52 84 146 | Clarett 2Pre | `[HW]` |
+| 2, 1 | 51 84 147 | Red 8Pre | inferred, unconfirmed |
+| 2, 3 | 51 84 147 | Red 4Pre | inferred, unconfirmed |
+| 2, 5 | 50 82 145 | Red 16Line | inferred, unconfirmed |
+| 2, 6 | 50 82 145 | Red 8Line | `[HW]` |
+| 3, 7 (listed twice) | 50 82 145 | RedNet PCIeNX | inferred, unconfirmed |
+
+- **The table holds numbers, not names.** The inferred names come from the operator's numbering
+  hypothesis (model-key plan, Open questions), stated before this table was read. It predicted
+  `{2, 1}`, `{2, 3}` and `{2, 5}`, and all three are present with no other family 2 entry but the
+  8Line's. The values agree: 1 and 3 share one set, 5 and 6 another, as a Pre/Line split would.
+- **PCIeNX = `{3, 7}`** rests on the same numbering, and on it being the only other PCIe product the
+  INF names.
+- **The predicted TNX = `{3, 8}` is NOT in the table.** `{3, 7}` appearing twice may be a slip for
+  it, or the TNX may report `{3, 7}`; nothing here decides.
+- **The three values are not decoded.** The setting's name and their growth suggest latencies in
+  frames at single, double and quad speed. They are not the converter latencies of §15.
+
+**To confirm:** a `0x800005 {0, 8}` reply from a Red 4Pre, 8Pre or 16Line.
+
+### Could snd-clarett drive a PCIeNX or TNX?
+
+Likely, but untested: no unit has been seen. One vendor driver serving both PCI IDs, with one model
+table, suggests the same control protocol and a similar DMA engine; it does not prove the registers
+match.
+
+- **The two are probably one design:** RedNet Control 2 ships a firmware file for each, and both file
+  names carry the FPGA name `fp002152` and the version 1.0.869.429 (the contents differ). The Red's
+  FPGA is `fp001100`, so this is a different design from it.
+- **Widths, from the public user guides:** 128x128 at 44.1-192 kHz. The TNX has a paid upgrade to
+  256x256 up to 96 kHz (128x128 above); Focusrite's product page offers the PCIeNX one too.
+- **What the driver would need:** the PCI ID, a family 3, and the FPGA word's family code at `0x000`
+  if it is used. 128 channels is exactly `CLARETT_MAX_STREAM_CHANS`; 256 exceeds it, and
+  `playback_ch`/`capture_ch` are `u8`.
+- **Main risk, capture:** at 128 channels a 16-frame capture fragment is `0x2000` bytes, past the
+  4 KB page a fragment must not cross (`clarett-data-plane.md` §15). Playback already shrinks its
+  fragment to `0x800` bytes (4 frames at 128 channels), which also shortens its ring to 1024 frames.
+- **Control:** neither guide describes preamps or a mixer. Dante routing is done over the network.
+  The PCIeNX also presents a "virtual" Ethernet port to the host, which this driver would not provide.
+- **Testing:** the TNX is Thunderbolt 3 and suits the hot-plug trace rig; the PCIeNX guide says
+  hot-plugging is not supported.

@@ -368,7 +368,10 @@ to stream and to attach a unit nobody has seen; userspace decides what the unit 
   The operator's hypothesis (`clarett-opcode-inference.md` §11) is one list of model names
   shared by every family, numbered as each name first shipped: 8Pre 1, 8PreX 2, 4Pre 3, 2Pre 4,
   16Line 5, 8Line 6 (and, extending it, PCIeNX 7, TNX 8; RedNet = family 3). It predicts Red
-  8Pre `{2, 1}`, Red 4Pre `{2, 3}`, Red 16Line `{2, 5}`. Consequences either way:
+  8Pre `{2, 1}`, Red 4Pre `{2, 3}`, Red 16Line `{2, 5}`. **Dec 29 2026: supported, not confirmed.** The
+  vendor driver's INF lists exactly those three IDs beside the 8Line's `{2, 6}`, and a `{3, 7}`; it
+  gives numbers without names (`clarett-opcode-inference.md` §18, `[INF]`). A unit's reply is
+  still what settles it. Consequences either way:
   - **If it holds:** the model word alone is NOT unique (model 3 is the Clarett 4Pre and the Red
     4Pre), so the `FCP<family>:<model>` pair is the key, as published; and the ID separates the
     twins (`{2, 3}` vs `{2, 6}`, `{2, 1}` vs `{2, 5}`). Add the three to both tables, remove
