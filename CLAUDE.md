@@ -778,8 +778,9 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
     The Red 8Pre `2,1`, 4Pre `2,3` and 16Line `2,5` are in the name list, the udev rules and `fcp-models.json`
     (fcp-support `c6c65c1`), and family 3 is named RedNet with no model entries. **The IDs come from the vendor driver's
     INF (opcode notes §18), not from a unit**; if one is wrong, that unit loads another model's maps. The driver still
-    claims only `1cb5:0002`, not the PCIeNX's `1cb5:0101`. **Not loaded on hardware**: first check, the Red 8Line
-    still comes up as "Red 8Line" with its mixer. srcversion `A06F02BA3F935735ADE40C1`.
+    claims only `1cb5:0002`, not the PCIeNX's `1cb5:0101`. **Confirmed on the Red 8Line** (akmod, laptop,
+    Dec 29 2026): `R8Line`, `FCP0002:0006`, the `red-8line` maps, 1260 controls, Sync Locked, no driver warnings;
+    audio working (operator). The three new Red IDs and the RedNet name still need a unit. srcversion `A06F02BA3F935735ADE40C1`.
   - **Version 0.7.3 from Dec 22 2026** (snd-clarett `3fab48d`, tag `v0.7.3`): the one fix below.
     **★★★ THE STUCK STOP IS A STOP LANDING LATE IN A CAPTURE DESCRIPTOR (fix `4ef0e83`, srcversion `77A48F86486F00DA63E954C`).** The Dec 3-11 engine wedge, reproduced on
     the laptop in under a minute with 2-3 ms streams stopped at random moments: stream length does not matter,
@@ -3232,4 +3233,5 @@ grep -rniE "\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* [0-9]{1,2}
   --include='*.c' --include='*.h' --include='*.md' snd-clarett/
 ```
 The submodule's commit timestamps are public too, so keep RE narrative out of its commit
-messages.
+messages. Do not call a change "untested" in them either, unless it concerns a device never
+seen here (e.g. the Red 4Pre): say what was tested, and tell the operator about any gap instead.
