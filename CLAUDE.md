@@ -636,7 +636,7 @@ spec/provenance/                    The RE lab notebook: the evidence trail behi
 snd-clarett/                          GIT SUBMODULE -> github.com/JustALawnGnome7/snd-clarett (PUBLIC; fresh
                                       history, the dated RE trail stays here). Out-of-tree module
                                       `snd-clarett` (hwdep transport + PCM + MIDI). Was `driver/`.
-  clarett.h, clarett_main.c (PCI probe, removal, attach, IRQs), clarett_models.c (model table +
+  clarett.h, clarett_main.c (PCI probe, removal, attach, IRQs), clarett_models.c (model names +
   detection), clarett_engine.c (data-plane engine + stream servicer), clarett_pm.c (system
   sleep), clarett_mailbox.c (FCP transport), clarett_hwdep.c (the FCP hwdep ABI — the only
   control surface — and the notify relay; the knob follow and the flash save are fcp-server's
@@ -774,7 +774,28 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
     RPM Fusion's build farm — pass `--define 'buildforkernels akmod'` or `--define "kernels $(uname -r)"`.
   - **License GPL-2.0-only** (`LICENSE` md5 `b234ee4d69f5fce4486a80fdaf4a4263`);
     `MODULE_LICENSE("GPL")` is correct alongside it — do not "fix" it.
-  - **Version 0.7.4 since Dec 29 2026** (snd-clarett `6f4286e`, tag `v0.7.4`; the change is `fd80108`): names only.
+  - **Version 0.7.5 since Dec 31 2026** (snd-clarett `90f0542`, tag `v0.7.5`; the change is `b6ae335`; srcversion
+    `BDCF6216EBCFFEBBB768386` = the tested build's): **★ THE PER-FAMILY TABLE IS GONE.** `struct clarett_family` is removed; the driver keeps only NAMES keyed on MODEL_ID
+    (`clarett_model_names[]`, model 0 = a family's fallback name). This supersedes every "family default" and
+    `notify_word`/`has_midi`/`fw_front` mention below.
+    - **MIDI** only when `MIDI_INFO` (`0x008000`) reports ports; no answer = no MIDI, with a warning.
+    - **Clock sources** from the device's list; no answer = Internal only; an unreadable name = `Source <value>`.
+    - **Event bits (`0x400`)** relayed raw for every unit (no wildcard): only the maps' `notify-client` masks give them
+      meaning. No device query is known that describes them.
+    - **`Front <n>` dropped from the probe line** (the word at appspace 20 is an unrelated 5 on the 2Pre). A
+      `Front_Upgrade` flash segment would tell which units have one (Red 8Line yes, 4Pre no); not worth the flash
+      queries at attach.
+    - **MODEL_ID unanswered = "Thunderbolt Audio"**, no guess from register `0x000`. The vendor's `FocusriteMedia.inf` uses the
+      same generic name, "Focusrite Thunderbolt Audio" (and "Focusrite Thunderbolt MIDI").
+    - **Cost:** a Clarett whose MIDI or clock query fails once at attach lacks them until re-attached.
+    - **Checked on all five models** (laptop, the Claretts swapped in turn beside the Red): names, udev names, clock lists,
+      MIDI port on each Clarett and none on the Red, mixer controls, Sync Locked, no attach warnings; the Red's knob and
+      Mute followed in the GUI. **2Pre, same build:** `loopback_order.sh` 9/9 sample-exact at 48/96/192 kHz, MIDI cable
+      loop byte-exact x3 (6 KB unpaced at 3123 B/s and paced, 1500 notes). NOT run: streams or MIDI data on the other
+      four, the no-answer fallbacks (every unit answers).
+    - Same day, `load_build.sh`: it matched "Clarett" in the wrong column of `/proc/asound/cards`, so it never took cards
+      from PipeWire and `rmmod` could fail unseen ("insmod: File exists"). The match is fixed; no full reload run with it yet.
+  - **Version 0.7.4 from Dec 29 2026** (snd-clarett `6f4286e`, tag `v0.7.4`; the change is `fd80108`): names only.
     The Red 8Pre `2,1`, 4Pre `2,3` and 16Line `2,5` are in the name list, the udev rules and `fcp-models.json`
     (fcp-support `c6c65c1`), and family 3 is named RedNet with no model entries. **The IDs come from the vendor driver's
     INF (opcode notes §18), not from a unit**; if one is wrong, that unit loads another model's maps. The driver still
@@ -922,7 +943,7 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
     0.1.1 from the public repo's first commit through every change up to the TX guard. Bumped in
     dkms.conf and both specs, which `make rpm-*` checks agree.
   - **The specs carry a dated `%changelog` (operator's call, Oct 19 2026): release dates in the specs are
-    exempt from the no-dates rule.** Add an entry to both specs with each version bump. **First tag: `v0.2.0`** (annotated, on snd-clarett `075a53b`, Oct 19 2026); **`v0.2.1`** (annotated, on `293be10`, Oct 21 2026); **`v0.2.2`** (annotated, on `736a99d`, Oct 23 2026); **`v0.2.3`** (annotated, on `162e980`, Oct 23 2026); **`v0.3.0`** (annotated, on `96bc47f`, Nov 4 2026); **`v0.4.0`** (annotated, on `44ddc6d`, Nov 13 2026); **`v0.4.1`** (annotated, on `b1adab0`, Nov 17 2026); **`v0.4.2`** (annotated, on `6641cf6`, Nov 19 2026); **`v0.5.0`** (annotated, on `0c25efa`, Nov 23 2026); **`v0.5.1`** (annotated, on `3241d88`, Nov 24 2026); **`v0.5.2`** (annotated, on `ff5a963`, Nov 24 2026); **`v0.5.3`** (annotated, on `6da430e`, Nov 24 2026); **`v0.5.4`** (annotated, on `a7c2c6d`, Dec 1 2026); **`v0.6.0`** (annotated, on `ed6edab`, Dec 11 2026); **`v0.7.0`** (annotated, on `d47fb7c`, Dec 22 2026); **`v0.7.1`** (annotated, on `fd88ce3`, Dec 22 2026); **`v0.7.2`** (annotated, on `955c8fd`, Dec 22 2026); **`v0.7.3`** (annotated, on `3fab48d`, Dec 22 2026); **`v0.7.4`** (annotated, on `6f4286e`, Dec 29 2026). Tag each release as `vX.Y.Z` on its version commit.
+    exempt from the no-dates rule.** Add an entry to both specs with each version bump. **First tag: `v0.2.0`** (annotated, on snd-clarett `075a53b`, Oct 19 2026); **`v0.2.1`** (annotated, on `293be10`, Oct 21 2026); **`v0.2.2`** (annotated, on `736a99d`, Oct 23 2026); **`v0.2.3`** (annotated, on `162e980`, Oct 23 2026); **`v0.3.0`** (annotated, on `96bc47f`, Nov 4 2026); **`v0.4.0`** (annotated, on `44ddc6d`, Nov 13 2026); **`v0.4.1`** (annotated, on `b1adab0`, Nov 17 2026); **`v0.4.2`** (annotated, on `6641cf6`, Nov 19 2026); **`v0.5.0`** (annotated, on `0c25efa`, Nov 23 2026); **`v0.5.1`** (annotated, on `3241d88`, Nov 24 2026); **`v0.5.2`** (annotated, on `ff5a963`, Nov 24 2026); **`v0.5.3`** (annotated, on `6da430e`, Nov 24 2026); **`v0.5.4`** (annotated, on `a7c2c6d`, Dec 1 2026); **`v0.6.0`** (annotated, on `ed6edab`, Dec 11 2026); **`v0.7.0`** (annotated, on `d47fb7c`, Dec 22 2026); **`v0.7.1`** (annotated, on `fd88ce3`, Dec 22 2026); **`v0.7.2`** (annotated, on `955c8fd`, Dec 22 2026); **`v0.7.3`** (annotated, on `3fab48d`, Dec 22 2026); **`v0.7.4`** (annotated, on `6f4286e`, Dec 29 2026); **`v0.7.5`** (annotated, on `90f0542`, Dec 31 2026). Tag each release as `vX.Y.Z` on its version commit.
 - **★ USERSPACE INSTALL IS fcp-support's, AND END USERS NEVER TOUCH THIS REPO (Sep 25 2026, operator's
   call).** The intent is that fcp-support ships the maps. **AT THE MOMENT only our fork does**
   (github.com/JustALawnGnome7/fcp-support, `snd_clarett` branch): the maps are in its `data/`, and its

@@ -2079,12 +2079,12 @@ if os.path.exists(_rules):
     assert _ids == set(FCP_MODEL_IDS), \
         f"79-clarett-naming.rules lists {sorted(_ids)}, FCP_MODEL_IDS {sorted(FCP_MODEL_IDS)}"
 # ... and so must the driver's name list (clarett_model_names[] in clarett_models.c), which names
-# the card, and so its ALSA card ID, from the same IDs.
+# the card, and so its ALSA card ID, from the same IDs (model 0 is a family's fallback name).
 _names = os.path.join(ROOT, "snd-clarett", "clarett_models.c")
 if os.path.exists(_names):
     _fam = {"CLARETT": 1, "RED": 2}
     _ids = {f"{_fam[fam]:04x}:{int(mod):04x}" for fam, mod in re.findall(
-        r'\{ MODEL_ID_FAMILY_(CLARETT|RED),\s*(\d+), "', open(_names).read())}
+        r'\{ MODEL_ID_FAMILY_(CLARETT|RED),\s*([1-9]\d*), "', open(_names).read())}
     assert _ids == set(FCP_MODEL_IDS), \
         f"clarett_model_names[] lists {sorted(_ids)}, FCP_MODEL_IDS {sorted(FCP_MODEL_IDS)}"
 

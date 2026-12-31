@@ -11,7 +11,7 @@ KO=${1:?usage: $0 <snd-clarett.ko|installed> [card id]}
 ID=${2:-}
 [ "$KO" = installed ] || { KO=$(readlink -f "$KO"); [ -f "$KO" ] || { echo "no module $KO"; exit 1; }; }
 sudo -v || exit 1
-for c in $(awk '$3 == "Clarett" {print $1}' /proc/asound/cards); do
+for c in $(awk '/\]: Clarett - / {print $1}' /proc/asound/cards); do
 	bdf=$(basename "$(readlink -f /sys/class/sound/card$c/device)")
 	pw=$(pactl list cards short 2>/dev/null | awk -v b="pci-$(tr ':' '_' <<<"$bdf")" '$2 ~ b {print $2}')
 	[ -n "$pw" ] && pactl set-card-profile "$pw" off
