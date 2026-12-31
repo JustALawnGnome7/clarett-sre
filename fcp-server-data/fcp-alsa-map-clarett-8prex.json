@@ -6,7 +6,7 @@
     "output-group-sources and output-link are not emitted. Those drive the Scarlett 4th gen's output group controls, which this line does not have.",
     "Output mute is omitted because its offset has not been identified. Master mute and dim are present.",
     "Global masterVolume is omitted: it overlaps outputs 1 and 2 at offsets 32/33, and driving one offset from two controls would make them fight.",
-    "Firmware Version reads a placeholder offset, so its value is meaningless. It exists because fcp-server requires the control for its socket-path TLV and lock handshake.",
+    "Firmware Version is the App firmware's version only; the FPGA's is not shown.",
     "Output level uses \"invert\": true. This device stores unsigned attenuation (0 = unity, 127 = -127 dB) where the Scarlett 4th gen stores signed dB, so the map needs device = invert-base - alsa to present an ascending-dB control. Without invert support every reading lands outside [-127, 0] and the resulting snd_ctl_elem_write EINVAL repeats on each notification refresh.",
     "Mode carries explicit device values. The byte is 0=Mic/1=Line/2=Inst line-wide, but only the 8PreX (separate XLR and 1/4\" jacks) can select Mic in software; the combo-jack models auto-select Mic from the jack, so their enum is Line/Inst with explicit values 1 and 2. Without support for {name, value} entries these parse as an index-valued enum and Line/Inst write 0/1 \u2014 i.e. Mic and Line."
   ],

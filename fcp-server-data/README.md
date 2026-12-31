@@ -175,7 +175,7 @@ integer in the name.
 **How trustworthy the offsets are.** Every one is cross-checked against the vendor's own `SET_DATA`
 writes in `captures/red_8line.log`. Of the 72 config bytes the map claims, **61 were written by the
 vendor** and the remaining 11 are indices inside arrays it did write; the only bytes outside any
-confirmed array are the read-only Firmware Version placeholder. Output gain is **signed 16-bit dB at
+confirmed array are the read-only Firmware Version (offset 8, which matches the descriptor and flash). Output gain is **signed 16-bit dB at
 1 dB/step over -112..0** — confirmed by the value the vendor wrote (`0xff90` = -112, the descriptor's
 own minimum), so unlike the Clarett there is nothing to invert.
 
@@ -296,9 +296,7 @@ Each file's `_limitations` array is the authoritative list; in summary:
 - **Output mute** — offset not identified. Master mute and dim are present.
 - **Global `masterVolume`** — overlaps outputs 1/2 at offsets 32/33, so including it
   would have two controls driving one byte.
-- **Firmware Version** — reads a placeholder offset, so the value is meaningless. It
-  exists only because fcp-server requires the control for its socket-path TLV and
-  lock handshake.
+- **FPGA and front-panel firmware versions** — Firmware Version is the App's only (offset 8).
 - **The source list is the factory-default patch, not the full inventory** — the
   8PreX routes only Mix C-F, so Mix A/B and Mix G-P aren't selectable, and only some
   PCM playback pins appear. Widening it means asserting pins the device hasn't been

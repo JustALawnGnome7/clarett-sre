@@ -774,7 +774,26 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
     RPM Fusion's build farm — pass `--define 'buildforkernels akmod'` or `--define "kernels $(uname -r)"`.
   - **License GPL-2.0-only** (`LICENSE` md5 `b234ee4d69f5fce4486a80fdaf4a4263`);
     `MODULE_LICENSE("GPL")` is correct alongside it — do not "fix" it.
-  - **Version 0.7.5 since Dec 31 2026** (snd-clarett `90f0542`, tag `v0.7.5`; the change is `b6ae335`; srcversion
+  - **Version 0.7.6 since Dec 31 2026** (snd-clarett `699f86e`, tag `v0.7.6`; the change is `88b52a0`; srcversion
+    `A66C9A0E1BDD0407DFB9248` = the tested build's): the hwdep refuses (`EPERM`) a flash erase or write of the recovery images,
+    segment 0 `App_Gold` (as the kernel's USB `fcp` driver does) and segment 2 `FPGA_Gold`, with the opcode's execute flag
+    masked off first. Opening the hwdep needs `CAP_SYS_RAWIO`, so only a root program could have done it. Checked: 15 cases of
+    the guard run on their own; on the 2Pre and Red 8Line (laptop) attach, all controls and an Air write each. **The refusal
+    itself was never triggered on a unit, on purpose** (with an old module loaded the same command really erases). No stream
+    run on this build.
+    - **Same day, from a review of upstream fcp-support for what the Thunderbolt units lack (fork commits):**
+      - `4fb8cd8`: fcp-server refuses app firmware erase and app/ESP update on a card with no USB ID. The image check compares
+        USB IDs, both 0 here, so a `0000:0000` image would have passed on any model. Never triggered on a unit either.
+      - `6e6fb2c`: **★ DO NOT REMOVE THIS ONE AGAIN.** An enum whose stored value is not an option shows the first option
+        with a warning, on Thunderbolt units only. Dropped Oct 20 (`6f389c7`) as unneeded; this 2Pre then held 0 (Mic) for
+        input 2 (Line/Inst only), and the failed read left `Line In 2 Level` LOCKED. How the 0 got there is unknown. The
+        control shows Line while the unit holds 0, so correct it by choosing Inst, then Line; that survived a power cycle.
+      - `cd7560e`: `Firmware Version` reads the App version (appspace 8), not the placeholder at 0: 1077 Red, 1016 2Pre.
+    - **Still missing against upstream:** `fcp-tool` (finds USB IDs only), firmware update (images are keyed on USB IDs, only
+      `App_Upgrade` is written, and we have no image to ship; the units read already run the newest versions in our
+      descriptors), configuration reset and reboot (server code present, never tried here; a reset could leave a unit without
+      the settings the driver relies on), device name, standalone, and the Red's phantom persistence.
+  - **Version 0.7.5 from Dec 31 2026** (snd-clarett `90f0542`, tag `v0.7.5`; the change is `b6ae335`; srcversion
     `BDCF6216EBCFFEBBB768386` = the tested build's): **★ THE PER-FAMILY TABLE IS GONE.** `struct clarett_family` is removed; the driver keeps only NAMES keyed on MODEL_ID
     (`clarett_model_names[]`, model 0 = a family's fallback name). This supersedes every "family default" and
     `notify_word`/`has_midi`/`fw_front` mention below.
@@ -943,7 +962,7 @@ sudo make -C snd-clarett udev-install          # per-model names in udev, PipeWi
     0.1.1 from the public repo's first commit through every change up to the TX guard. Bumped in
     dkms.conf and both specs, which `make rpm-*` checks agree.
   - **The specs carry a dated `%changelog` (operator's call, Oct 19 2026): release dates in the specs are
-    exempt from the no-dates rule.** Add an entry to both specs with each version bump. **First tag: `v0.2.0`** (annotated, on snd-clarett `075a53b`, Oct 19 2026); **`v0.2.1`** (annotated, on `293be10`, Oct 21 2026); **`v0.2.2`** (annotated, on `736a99d`, Oct 23 2026); **`v0.2.3`** (annotated, on `162e980`, Oct 23 2026); **`v0.3.0`** (annotated, on `96bc47f`, Nov 4 2026); **`v0.4.0`** (annotated, on `44ddc6d`, Nov 13 2026); **`v0.4.1`** (annotated, on `b1adab0`, Nov 17 2026); **`v0.4.2`** (annotated, on `6641cf6`, Nov 19 2026); **`v0.5.0`** (annotated, on `0c25efa`, Nov 23 2026); **`v0.5.1`** (annotated, on `3241d88`, Nov 24 2026); **`v0.5.2`** (annotated, on `ff5a963`, Nov 24 2026); **`v0.5.3`** (annotated, on `6da430e`, Nov 24 2026); **`v0.5.4`** (annotated, on `a7c2c6d`, Dec 1 2026); **`v0.6.0`** (annotated, on `ed6edab`, Dec 11 2026); **`v0.7.0`** (annotated, on `d47fb7c`, Dec 22 2026); **`v0.7.1`** (annotated, on `fd88ce3`, Dec 22 2026); **`v0.7.2`** (annotated, on `955c8fd`, Dec 22 2026); **`v0.7.3`** (annotated, on `3fab48d`, Dec 22 2026); **`v0.7.4`** (annotated, on `6f4286e`, Dec 29 2026); **`v0.7.5`** (annotated, on `90f0542`, Dec 31 2026). Tag each release as `vX.Y.Z` on its version commit.
+    exempt from the no-dates rule.** Add an entry to both specs with each version bump. **First tag: `v0.2.0`** (annotated, on snd-clarett `075a53b`, Oct 19 2026); **`v0.2.1`** (annotated, on `293be10`, Oct 21 2026); **`v0.2.2`** (annotated, on `736a99d`, Oct 23 2026); **`v0.2.3`** (annotated, on `162e980`, Oct 23 2026); **`v0.3.0`** (annotated, on `96bc47f`, Nov 4 2026); **`v0.4.0`** (annotated, on `44ddc6d`, Nov 13 2026); **`v0.4.1`** (annotated, on `b1adab0`, Nov 17 2026); **`v0.4.2`** (annotated, on `6641cf6`, Nov 19 2026); **`v0.5.0`** (annotated, on `0c25efa`, Nov 23 2026); **`v0.5.1`** (annotated, on `3241d88`, Nov 24 2026); **`v0.5.2`** (annotated, on `ff5a963`, Nov 24 2026); **`v0.5.3`** (annotated, on `6da430e`, Nov 24 2026); **`v0.5.4`** (annotated, on `a7c2c6d`, Dec 1 2026); **`v0.6.0`** (annotated, on `ed6edab`, Dec 11 2026); **`v0.7.0`** (annotated, on `d47fb7c`, Dec 22 2026); **`v0.7.1`** (annotated, on `fd88ce3`, Dec 22 2026); **`v0.7.2`** (annotated, on `955c8fd`, Dec 22 2026); **`v0.7.3`** (annotated, on `3fab48d`, Dec 22 2026); **`v0.7.4`** (annotated, on `6f4286e`, Dec 29 2026); **`v0.7.5`** (annotated, on `90f0542`, Dec 31 2026); **`v0.7.6`** (annotated, on `699f86e`, Dec 31 2026). Tag each release as `vX.Y.Z` on its version commit.
 - **★ USERSPACE INSTALL IS fcp-support's, AND END USERS NEVER TOUCH THIS REPO (Sep 25 2026, operator's
   call).** The intent is that fcp-support ships the maps. **AT THE MOMENT only our fork does**
   (github.com/JustALawnGnome7/fcp-support, `snd_clarett` branch): the maps are in its `data/`, and its

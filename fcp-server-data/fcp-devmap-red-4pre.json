@@ -6,7 +6,7 @@
     "Preamp gain is one control per input that follows the input's mode (select on the mode byte): mic/line/inst at 130/131/132 + 3i. The range 0..63 at 1 dB per code is measured for Mic and Inst (flat above 63; codes 1-7 act as 0, 8 dB under code 8); the absolute dB offset is assumed, not measured. Line mode's input is the DB25, which has not been measured: its byte is given the same range unverified.",
     "peak-index is each destination's index in a synthesised band-0 SET_MUX table (provenance \"synth\"): capture records minus loopback, then the outputs in descriptor order, then the loopback pair, then the mixer inputs. That order reproduces the Red 8Line's captured tables exactly, but is UNVERIFIED on this model. E.g. PCM 1 = slot 0, Monitor Output 1 = 58, Mixer Input 01 = 124, Mixer Input 32 = 155 (156 slots). peak-index-m / peak-index-h, router-pin-m / router-pin-h: as on the Red 8Line, from the synthesised band-1/2 tables. All 156 destinations are metered (two Level Meter controls).",
     "hwGainEnable is a 2-bit field [XML] exposed as a single boolean. Only bit 0 has been seen set (the vendor wrote 1 to the monitor and headphone outputs alike); what the second bit selects is undecoded.",
-    "versionStageRelease.offset is a placeholder, as on the Clarett maps, so Firmware Version shows a meaningless value. It exists because fcp-server requires the control for its socket-path TLV and lock handshake. NOTE the descriptor does place App and FPGA versions at offsets 8 and 12, but inside a firmware-upgrade segment block whose address space has not been shown to be the appspace -- unverified, so not used.",
+    "Firmware Version is the App firmware's version only; the FPGA and front-panel versions are not shown.",
     "notify-client is the descriptor's notification category per control (input-gain 0x200000, input-other 0x400000, output 0x800000, global 0x1000000), the event bits of the 0x400 cause register that the driver relays as the notification word. It needs a driver that relays them (clarett_model.notify_word); an older driver relays a wildcard, which still refreshes every notifiable control. Meter Source carries global and output, its category being unknown. hwGainEnable and the S/PDIF connectors stay at 0: host-owned.",
     "The Red 4Pre descriptor has no line-input-ref / line-output-ref fields (the Line models' input/output reference-level bits), so there is nothing to expose.",
     "The mixer matrix needs nothing from this map and comes up on its own: fcp-server reads MIX_INFO from the device and builds the gain grid, and a Red answers 32 mixes x 32 inputs. All this map supplies is mixer-input-index on the Mixer Input destinations, which is what binds each grid column to a router pin. Mixes past 26 are named AA, AB, ... (bijective base 26); fcp-server's original 'A' + i ran off the end of the alphabet into \"Mix [\", \"Mix \\\", \"Mix ]\", which GKeyFile rejects as key names -- so a client storing state in one (alsa-scarlett-gui does) silently dropped two whole mixes. The mix-bus router SOURCES are named here, by this map, and use the same letters: a bus named differently from its gain controls cannot be tied to its column.",
@@ -19,11 +19,11 @@
     "APP_SPACE": {
       "members": {
         "versionStageRelease": {
-          "offset": 0,
+          "offset": 8,
           "type": "uint32",
           "notify-device": 0,
           "notify-client": 0,
-          "_note": "Placeholder offset; see _limitations"
+          "_note": "App firmware version @ 8; FPGA is the low 16 bits @ 12, front panel @ 20"
         },
         "outputVolume": {
           "offset": 24,

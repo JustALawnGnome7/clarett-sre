@@ -3,7 +3,6 @@
   "_schema": "structs.<STRUCT>.members.<name> = { offset:int, type:string, notify-device:int, notify-client:int, array-shape?:[int] }. device-specification.physical-{inputs,outputs}[] = { name, controls: { <type>: { index:int, member:string } } }; read offset = member.offset + index*width, and index+1 fills the %d in the alsa-map name.",
   "_provenance": "Authored from the snd-clarett driver's own interface facts: air @ 174+i, mode @ 166+i (0=Mic/1=Line/2=Inst), output gains strided at 32, mute @ 24, dim @ 73. Clean-room: reverse-engineered from black-box observation of the hardware and Focusrite's published device descriptors, never from a vendor device map or driver.",
   "_limitations": [
-    "versionStageRelease.offset is a placeholder: the firmware version's location in the appspace has not been identified, so the Firmware Version control displays a meaningless value. It is present because fcp-server requires that control for its socket-path TLV and lock handshake.",
     "notify-device carries the DATA_CMD{activate} the device needs to COMMIT a write (fcp-server sends it via DATA_NOTIFY after the write): air=7, mode=6, gain=1, monitor mute/dim=2. Without it a write stages but never takes effect. muteSwitch is active-low (device byte 1 = unmuted), handled in the alsa-map with invert/invert-base 1.",
     "air and mode read back plausible values, but whether they track the hardware's live state has not been confirmed. These models have no front-panel control over either, so the host is normally the only writer.",
     "outputVolume is a strided array and physical-outputs index onto the real gains (pairs at base+{0,1}, pairs stepping by 4), so the generated output names are sparsely numbered. Cosmetic.",
@@ -18,11 +17,11 @@
     "APP_SPACE": {
       "members": {
         "versionStageRelease": {
-          "offset": 0,
+          "offset": 8,
           "type": "uint32",
           "notify-device": 0,
           "notify-client": 0,
-          "_note": "Placeholder offset; see _limitations"
+          "_note": "App firmware version @ 8; the FPGA version is the low 16 bits @ 12"
         },
         "muteSwitch": {
           "offset": 24,

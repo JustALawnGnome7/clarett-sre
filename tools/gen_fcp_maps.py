@@ -625,8 +625,8 @@ for slug, spec in MODELS.items():
     # control for any of them on this line, so nothing but us ever writes them — and the firmware
     # version is static. See spec/provenance/clarett-control-plane.md and the config-ownership notes.
     members = OD()
-    members["versionStageRelease"] = member(0, "uint32", nd=0, nc=0,
-                                            note="Placeholder offset; see _limitations")
+    members["versionStageRelease"] = member(8, "uint32", nd=0, nc=0,
+                                            note="App firmware version @ 8; the FPGA version is the low 16 bits @ 12")
     members["muteSwitch"] = member(24, "bool", nd=2, note="monitor mute @ 24; activate 2. 1 = muted, 0 = unmuted (trace-confirmed, and confirmed on a 2Pre) - no inversion, same as dim @ 28")
     members["dimSwitch"]  = member(28, "bool", nd=2, note="monitor dim @ 28; activate 2")
     # The monitor section's 8-bit gain, which is where the front-panel knob's position shows up:
@@ -787,9 +787,6 @@ for slug, spec in MODELS.items():
                              "Focusrite's published device descriptors, never from a vendor device map or "
                              "driver.")
     devmap["_limitations"] = [
-        "versionStageRelease.offset is a placeholder: the firmware version's location in the appspace has "
-        "not been identified, so the Firmware Version control displays a meaningless value. It is present "
-        "because fcp-server requires that control for its socket-path TLV and lock handshake.",
         "notify-device carries the DATA_CMD{activate} the device needs to COMMIT a write (fcp-server sends "
         "it via DATA_NOTIFY after the write): air=7, mode=6, gain=1, monitor mute/dim=2. Without it a write "
         "stages but never takes effect. muteSwitch is active-low (device byte 1 = unmuted), handled in the "
@@ -872,8 +869,7 @@ for slug, spec in MODELS.items():
         "present.",
         "Global masterVolume is omitted: it overlaps outputs 1 and 2 at offsets 32/33, and driving one "
         "offset from two controls would make them fight.",
-        "Firmware Version reads a placeholder offset, so its value is meaningless. It exists because "
-        "fcp-server requires the control for its socket-path TLV and lock handshake.",
+        "Firmware Version is the App firmware's version only; the FPGA's is not shown.",
         "Output level uses \"invert\": true. This device stores unsigned attenuation (0 = unity, 127 = "
         "-127 dB) where the Scarlett 4th gen stores signed dB, so the map needs device = invert-base - "
         "alsa to present an ascending-dB control. Without invert support every reading lands outside "
@@ -1395,8 +1391,8 @@ def build_red(slug):
     # command= attribute [XML]: gain=1, hw-control=3, mode=7, air=8, preamp gains=9, hpf=10,
     # phantom=11, phase=12, stereo-link=13, mute/dim=15.
     m = OD()
-    m["versionStageRelease"] = member(0, "uint32", nd=0, nc=0,
-                                      note="Placeholder offset; see _limitations")
+    m["versionStageRelease"] = member(8, "uint32", nd=0, nc=0,
+                                      note="App firmware version @ 8; FPGA is the low 16 bits @ 12, front panel @ 20")
     # Output gain: SIGNED 16-bit dB, 1 dB/step, -112..0 [XML min-gain/max-gain, and the vendor wrote
     # 0xff90 = -112 to every one of these at init]. Nothing like the Clarett's attenuation byte, so
     # there is no invert here.
@@ -1680,11 +1676,8 @@ def build_red(slug):
         "hwGainEnable is a 2-bit field [XML] exposed as a single boolean. Only bit 0 has been seen "
         "set (the vendor wrote 1 to the monitor and headphone outputs alike); what the second bit "
         "selects is undecoded.",
-        "versionStageRelease.offset is a placeholder, as on the Clarett maps, so Firmware Version "
-        "shows a meaningless value. It exists because fcp-server requires the control for its "
-        "socket-path TLV and lock handshake. NOTE the descriptor does place App and FPGA versions at "
-        "offsets 8 and 12, but inside a firmware-upgrade segment block whose address space has not "
-        "been shown to be the appspace -- unverified, so not used.",
+        "Firmware Version is the App firmware's version only; the FPGA and front-panel versions are "
+        "not shown.",
         "notify-client is the descriptor's notification category per control (input-gain 0x200000, "
         "input-other 0x400000, output 0x800000, global 0x1000000), the event bits of the 0x400 cause "
         "register that the driver relays as the notification word. It needs a driver that relays them "
